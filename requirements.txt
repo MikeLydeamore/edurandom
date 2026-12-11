@@ -1,0 +1,7 @@
+Django>=5.2,<5.3
+pylti1p3next==2.0.2
+cryptography>=44
+dj-database-url>=3.0
+psycopg[binary]>=3.2
+gunicorn>=23
+whitenoise>=6.9

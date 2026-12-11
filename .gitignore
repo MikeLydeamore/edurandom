@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+db.sqlite3
+media/
+staticfiles/
+.env
+.venv/
+dev/moodle/moodle/
+node_modules/
+dev/e2e/screenshots/
+dev/e2e/package*.json

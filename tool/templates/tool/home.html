@@ -1,0 +1,9 @@
+{% extends "tool/base.html" %}
+{% block content %}
+<h1>edurandom</h1>
+<p>Per-student datasets for your LMS, generated from your own R scripts.</p>
+<ul>
+  <li>Moodle admins: register this tool with the URL from <a href="{% url 'lti:register' %}">the registration page</a>.</li>
+  <li>Educators: upload scripts and create activities in the <a href="{% url 'admin:index' %}">admin</a>.</li>
+</ul>
+{% endblock %}

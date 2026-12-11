@@ -1,0 +1,26 @@
+{% extends "tool/base.html" %}
+{% block content %}
+<h1>Choose an edurandom activity</h1>
+{% if activities %}
+<p class="muted">Each student who opens the Moodle activity gets their own files from the script.</p>
+<table>
+  <tr><th>Activity</th><th>Script</th><th>Parameters</th><th></th></tr>
+  {% for a in activities %}
+  <tr>
+    <td>{{ a.title }}</td>
+    <td>{{ a.script.name }}</td>
+    <td><code>{{ a.params_json }}</code></td>
+    <td>
+      <form method="post" action="{% url 'lti:deep_link_choose' %}">
+        <input type="hidden" name="launch_id" value="{{ launch_id }}">
+        <input type="hidden" name="activity_id" value="{{ a.pk }}">
+        <button type="submit">Use this</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<div class="box">There are no activities yet. Create a script and an activity in the edurandom admin first.</div>
+{% endif %}
+{% endblock %}

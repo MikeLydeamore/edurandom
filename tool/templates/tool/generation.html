@@ -1,0 +1,34 @@
+{% extends "tool/base.html" %}
+{% block head %}{% if generation.status == "pending" or generation.status == "running" %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block title %}{{ activity.title }}{% endblock %}
+{% block content %}
+<h1>{{ activity.title }}</h1>
+{% if is_instructor %}
+<p class="muted">You're seeing this as a teacher. This is the dataset edurandom made for <em>you</em>; each student gets their own.
+  <a href="{% url 'class' class_token %}">See the whole class</a>.</p>
+{% endif %}
+
+{% if generation.status == "ready" %}
+  {% if readme %}<div class="box">{{ readme|linebreaks }}</div>{% endif %}
+  <ul class="files">
+    {% for f in files %}
+    <li><a class="button" href="{% url 'download' f.token %}">Download {{ f.path }}</a> <span class="muted">{{ f.size|filesizeformat }}</span></li>
+    {% endfor %}
+  </ul>
+  {% if is_instructor and key_files %}
+  <h2>Answer key</h2>
+  <ul class="files">
+    {% for f in key_files %}
+    <li><a href="{% url 'download' f.token %}">{{ f.path }}</a> <span class="muted">{{ f.size|filesizeformat }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% elif generation.status == "failed" %}
+  <div class="box error">
+    Your data isn't ready because the script failed. Please let your teacher know.
+    {% if is_instructor %}<p>Seed {{ generation.seed }}. Script output:</p><pre>{{ generation.log }}</pre>{% endif %}
+  </div>
+{% else %}
+  <div class="box">Preparing your data&hellip; this page will refresh in a few seconds.</div>
+{% endif %}
+{% endblock %}

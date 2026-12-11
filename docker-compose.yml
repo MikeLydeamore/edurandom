@@ -1,0 +1,95 @@
+# Local development: the edurandom app plus a throwaway Moodle to test it in.
+#
+#   docker compose up
+#
+# edurandom:  http://localhost:8000   (admin: admin / admin)
+# Moodle:     http://localhost:8080   (admin / Admin1234!, teacher / moodle, student1-3 / moodle)
+#
+# The first start downloads and installs Moodle, which takes a few minutes.
+
+services:
+  web:
+    build: .
+    command: sh dev/web-start.sh
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgres://edurandom:edurandom@db:5432/edurandom
+      DJANGO_DEBUG: "true"
+      DJANGO_SUPERUSER_USERNAME: admin
+      DJANGO_SUPERUSER_PASSWORD: admin
+      DJANGO_SUPERUSER_EMAIL: admin@example.com
+      EDURANDOM_MEDIA_ROOT: /data/media
+    volumes:
+      - .:/app            # edit code on your machine, the server reloads
+      - media:/data/media
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: edurandom
+      POSTGRES_PASSWORD: edurandom
+      POSTGRES_DB: edurandom
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edurandom"]
+      interval: 2s
+      retries: 30
+
+  moodle:
+    image: moodlehq/moodle-php-apache:8.3
+    command: sh /dev-moodle/start.sh
+    ports:
+      - "8080:80"
+    environment:
+      MOODLE_URL: http://localhost:8080
+      MOODLE_BRANCH: MOODLE_405_STABLE
+    volumes:
+      - ./dev/moodle:/dev-moodle:ro
+      - moodle-code:/var/www/html
+      - moodle-data:/var/www/moodledata
+    depends_on:
+      moodle-db:
+        condition: service_healthy
+
+  moodle-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: moodle
+      POSTGRES_PASSWORD: moodle
+      POSTGRES_DB: moodle
+    volumes:
+      - moodle-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moodle"]
+      interval: 2s
+      retries: 30
+
+  # Your browser reaches Moodle at localhost:8080 and edurandom at
+  # localhost:8000, and LTI needs the two servers to call each other at those
+  # same addresses (for example, to fetch each other's signing keys). Inside a
+  # container "localhost" means the container itself, so these two tiny
+  # forwarders make localhost:8080 inside the web container lead to Moodle,
+  # and localhost:8000 inside the Moodle container lead to edurandom.
+  web-to-moodle:
+    image: alpine/socat
+    network_mode: "service:web"
+    command: tcp-listen:8080,fork,reuseaddr tcp-connect:moodle:80
+    depends_on: [web, moodle]
+
+  moodle-to-web:
+    image: alpine/socat
+    network_mode: "service:moodle"
+    command: tcp-listen:8000,fork,reuseaddr tcp-connect:web:8000
+    depends_on: [web, moodle]
+
+volumes:
+  db:
+  media:
+  moodle-code:
+  moodle-data:
+  moodle-db:
