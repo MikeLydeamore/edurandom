@@ -1,0 +1,8 @@
+{% extends "tool/base.html" %}
+{% comment %}
+  Base for pages shown inside the LMS iframe (student and in-course teacher views).
+  Uses the quieter "embedded" style and drops the site header and footer.
+{% endcomment %}
+{% block body_class %}embedded{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}

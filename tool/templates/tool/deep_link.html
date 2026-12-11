@@ -1,8 +1,9 @@
-{% extends "tool/base.html" %}
+{% extends "tool/embedded.html" %}
 {% block content %}
 <h1>Choose an edurandom activity</h1>
 {% if activities %}
 <p class="muted">Each student who opens the Moodle activity gets their own files from the script.</p>
+<div class="table-wrap">
 <table>
   <tr><th>Activity</th><th>Script</th><th>Parameters</th><th></th></tr>
   {% for a in activities %}
@@ -20,6 +21,7 @@
   </tr>
   {% endfor %}
 </table>
+</div>
 {% else %}
 <div class="box">There are no activities yet. Create a script and an activity in the edurandom admin first.</div>
 {% endif %}

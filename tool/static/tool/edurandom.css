@@ -1,0 +1,309 @@
+/*
+  edurandom stylesheet: "Lab bench" look.
+
+  Everything is driven by the custom properties in :root. Dark mode swaps
+  their values in one @media block, so templates never need to change.
+
+  Two volume levels:
+    default         "Medium": thin ink outlines, small shadows on main buttons.
+    body.embedded   "Quiet": grey hairlines, no shadows. Used for pages shown
+                    inside the LMS iframe so they sit calmly in any theme.
+*/
+
+:root {
+  color-scheme: light dark;
+
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-alt: #EEF2FF;   /* section bands, selected rows */
+  --ink: #111827;           /* main text and outlines */
+  --body: #374151;          /* paragraph text */
+  --muted: #4B5563;
+  --line: #111827;          /* card and input outlines */
+  --row: #D1D5DB;           /* table row dividers */
+  --accent: #3730A3;        /* primary buttons */
+  --accent-ink: #FFFFFF;
+  --link: #3730A3;
+  --link-hover: #1E1B4B;
+  --shadow: #111827;        /* hard offset shadow colour */
+  --tint: #EEF2FF;          /* badges, active nav */
+  --tint-ink: #3730A3;
+  --code-bg: #111827;
+  --code-ink: #E6E8EB;
+  --highlight: #FDE047;     /* yellow: logo and one highlight per page */
+  --highlight-ink: #111827;
+  --warn-bg: #FFEDD5;
+  --warn-ink: #7C2D12;
+  --warn-line: #C2410C;
+  --ok-bg: #DCFCE7;
+  --ok-ink: #14532D;
+
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --outline: 1px solid var(--line);
+  --btn-shadow: 2px 2px 0 var(--shadow);
+  --space: 1rem;
+  --max: 72rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F1115;
+    --surface: #171A21;
+    --surface-alt: #1C2033;
+    --ink: #E5E7EB;
+    --body: #C4C9D2;
+    --muted: #9CA3AF;
+    --line: #4B5563;
+    --row: #2D323C;
+    --accent: #4F46E5;
+    --link: #A5B4FC;
+    --link-hover: #C7D2FE;
+    --shadow: #E5E7EB;
+    --tint: #262B4D;
+    --tint-ink: #C7D2FE;
+    --code-bg: #0B0D11;
+    --warn-bg: #3A2410;
+    --warn-ink: #FDBA74;
+    --warn-line: #C2410C;
+    --ok-bg: #12301F;
+    --ok-ink: #86EFAC;
+  }
+}
+
+/* Quiet volume for pages inside the LMS */
+body.embedded {
+  --line: #D1D5DB;
+  --outline: 1px solid var(--line);
+  --btn-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  body.embedded { --line: #353B46; }
+}
+
+/* ---------- Base ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1rem/1.55 var(--font-body);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-head);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  margin: 0 0 0.5rem;
+}
+h1 { font-size: 2rem; font-weight: 700; }
+h2 { font-size: 1.35rem; font-weight: 500; margin-top: 2rem; }
+h3 { font-size: 1.1rem; font-weight: 500; }
+
+p { margin: 0 0 1rem; color: var(--body); }
+
+a { color: var(--link); }
+a:hover { color: var(--link-hover); }
+
+code, pre, kbd { font-family: var(--font-mono); font-size: 0.9em; }
+code {
+  background: var(--tint);
+  color: var(--tint-ink);
+  padding: 0.05em 0.35em;
+}
+pre {
+  background: var(--code-bg);
+  color: var(--code-ink);
+  padding: 0.9rem 1rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  line-height: 1.6;
+}
+pre code { background: none; color: inherit; padding: 0; }
+
+:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+
+/* ---------- Layout ---------- */
+
+.site-header {
+  border-bottom: var(--outline);
+  background: var(--surface);
+}
+.site-header .inner,
+main {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+.site-header .inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 4rem;
+}
+main { padding-top: 2.5rem; padding-bottom: 3.5rem; }
+
+body.embedded main { max-width: 48rem; margin: 0; padding: 1.5rem; }
+body.embedded h1 { font-size: 1.5rem; }
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink);
+  text-decoration: none;
+  font: 700 1.2rem var(--font-head);
+}
+.brand img { width: 1.9rem; height: 1.9rem; box-shadow: 3px 3px 0 var(--accent); }
+.brand:hover { color: var(--ink); }
+
+.site-nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.site-nav a {
+  padding: 0.6rem 0.85rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.site-nav a:hover { background: var(--tint); color: var(--tint-ink); }
+.site-nav a[aria-current="page"] { background: var(--tint); color: var(--tint-ink); font-weight: 600; }
+
+.site-footer {
+  border-top: 1px solid var(--row);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.site-footer .inner { max-width: var(--max); margin: 0 auto; padding: 1.5rem; }
+
+.stack > * + * { margin-top: var(--space); }
+
+/* ---------- Text helpers ---------- */
+
+.muted { color: var(--muted); }
+.eyebrow {
+  font: 500 0.8rem var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--link);
+}
+.highlight {
+  background: var(--highlight);
+  color: var(--highlight-ink);
+  padding: 0 0.3em;
+}
+
+/* ---------- Boxes ---------- */
+
+.box, .card {
+  background: var(--surface);
+  border: var(--outline);
+  padding: 1.25rem 1.5rem;
+  margin: 1rem 0;
+}
+.box > :last-child, .card > :last-child { margin-bottom: 0; }
+
+.box.error, .alert-warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-color: var(--warn-line);
+}
+.box.error p, .alert-warn p { color: inherit; }
+
+/* ---------- Buttons ---------- */
+
+a.button, button, .btn, input[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--line);
+  box-shadow: var(--btn-shadow);
+  font: 600 0.95rem var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+body.embedded a.button, body.embedded button, body.embedded .btn { border-color: var(--accent); }
+a.button:hover, button:hover, .btn:hover { color: var(--accent-ink); filter: brightness(1.1); }
+a.button:active, button:active, .btn:active { transform: translate(1px, 1px); box-shadow: none; }
+
+.btn-secondary, a.button.secondary, button.secondary {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+}
+.btn-secondary:hover, a.button.secondary:hover, button.secondary:hover { color: var(--ink); background: var(--tint); filter: none; }
+
+/* ---------- Forms ---------- */
+
+label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.35rem; }
+input[type="text"], input[type="email"], input[type="password"], input[type="url"],
+input[type="number"], input[type="file"], select, textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: var(--outline);
+  font: 400 0.95rem var(--font-body);
+}
+textarea { min-height: 8rem; font-family: var(--font-mono); }
+.helptext, .field-help { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 0.3rem; }
+.errorlist { list-style: none; padding: 0; margin: 0.3rem 0 0; color: var(--warn-ink); font-size: 0.9rem; }
+form p { margin-bottom: 1.1rem; }
+
+/* ---------- Tables ---------- */
+
+.table-wrap { overflow-x: auto; border: var(--outline); background: var(--surface); margin: 1rem 0; }
+.table-wrap table { margin: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--row); vertical-align: top; }
+th {
+  font: 500 0.75rem var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--code-bg);
+  color: #FFFFFF;
+}
+body.embedded th { background: var(--surface-alt); color: var(--body); }
+tr:last-child td { border-bottom: 0; }
+
+/* ---------- Badges ---------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.6rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--tint-ink);
+  font: 500 0.75rem var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.badge-ready { background: var(--ok-bg); color: var(--ok-ink); }
+.badge-failed { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-line); }
+
+/* ---------- Student files ---------- */
+
+ul.files { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 0.75rem; }
+ul.files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.9rem 1.1rem;
+  background: var(--surface);
+  border: var(--outline);
+}
+ul.files .muted { font-size: 0.875rem; }

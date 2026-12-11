@@ -1,9 +1,10 @@
-{% extends "tool/base.html" %}
+{% extends "tool/embedded.html" %}
 {% block title %}{{ activity.title }}: class{% endblock %}
 {% block content %}
 <h1>{{ activity.title }}</h1>
 <p class="muted">Script: {{ activity.script.name }}. Parameters: <code>{{ activity.params_json }}</code>.
   Students are listed by their Moodle user id and pseudonymous key; names will come from the Moodle roster in a later version.</p>
+<div class="table-wrap">
 <table>
   <tr><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
   {% for row in rows %}
@@ -11,7 +12,7 @@
     <td>{{ row.generation.subject }}</td>
     <td><code>{{ row.generation.student_key }}</code></td>
     <td>{{ row.generation.seed }}</td>
-    <td>{{ row.generation.status }}</td>
+    <td><span class="badge badge-{{ row.generation.status }}">{{ row.generation.status }}</span></td>
     <td>{% for f in row.files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
     <td>{% for f in row.key_files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
   </tr>
@@ -19,4 +20,5 @@
   <tr><td colspan="6">Nobody has opened this activity yet.</td></tr>
   {% endfor %}
 </table>
+</div>
 {% endblock %}
