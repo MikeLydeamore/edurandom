@@ -1,0 +1,12 @@
+{% extends "tool/educator_base.html" %}
+{% block title %}New activity · edurandom{% endblock %}
+{% block page %}
+<h1>New activity</h1>
+<p class="muted">Give it the name students will see, pick a script and set any parameters. Each activity has its own secret,
+  so the same student gets different data in two activities.</p>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">Create activity</button>
+</form>
+{% endblock %}

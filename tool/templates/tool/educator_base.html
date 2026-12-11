@@ -1,0 +1,18 @@
+{% extends "tool/base.html" %}
+{% comment %}
+  Base for signed-in educator pages. Pages fill the "page" block; messages
+  (e.g. "Activity created") show above it.
+{% endcomment %}
+{% block nav %}
+  {% if user.is_authenticated %}
+  <a href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}>Dashboard</a>
+  <a href="{% url 'script_new' %}"{% if request.resolver_match.url_name == "script_new" %} aria-current="page"{% endif %}>Upload a script</a>
+  <form method="post" action="{% url 'account_logout' %}" style="display:inline;margin:0">{% csrf_token %}<button type="submit" class="secondary">Sign out</button></form>
+  {% else %}
+  <a href="{% url 'account_login' %}">Sign in</a>
+  {% endif %}
+{% endblock %}
+{% block content %}
+  {% for message in messages %}<div class="box">{{ message }}</div>{% endfor %}
+  {% block page %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "tool/educator_base.html" %}
+{% block title %}Dashboard · edurandom{% endblock %}
+{% block page %}
+<h1>Your activities</h1>
+<p class="muted">An activity is one use of a script in a course. Each student who opens it from Moodle gets their own files.</p>
+{% if activities %}
+<div class="table-wrap"><table>
+  <tr><th>Activity</th><th>Script</th><th>Students</th></tr>
+  {% for a in activities %}
+  <tr>
+    <td><a href="{% url 'activity_detail' a.pk %}">{{ a.title }}</a></td>
+    <td>{{ a.script.name }}</td>
+    <td>{{ a.generations.count }}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+<p>{% if scripts %}<a class="button" href="{% url 'activity_new' %}">New activity</a>{% endif %}</p>
+
+<h2>Your scripts</h2>
+{% if scripts %}
+<div class="table-wrap"><table>
+  <tr><th>Script</th><th>Language</th><th>Uploaded</th></tr>
+  {% for s in scripts %}
+  <tr><td><a href="{% url 'script_detail' s.pk %}">{{ s.name }}</a></td><td>{{ s.get_language_display }}</td><td>{{ s.created_at|date:"j M Y" }}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<div class="box">
+  <p>Start by uploading a script: an R or Python file that defines <code>generate(seed, student, params, outdir)</code> and writes the student's files into <code>outdir</code>.
+  Files under <code>outdir/key/</code> are answer keys that only teachers see.</p>
+</div>
+{% endif %}
+<p><a class="button" href="{% url 'script_new' %}">Upload a script</a></p>
+{% endblock %}

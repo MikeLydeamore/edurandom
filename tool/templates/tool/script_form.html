@@ -1,0 +1,12 @@
+{% extends "tool/educator_base.html" %}
+{% block title %}Upload a script · edurandom{% endblock %}
+{% block page %}
+<h1>Upload a script</h1>
+<p class="muted">One file that defines <code>generate(seed, student, params, outdir)</code>. See the example scripts in the
+  <a href="https://github.com/MikeLydeamore/edurandom/tree/main/examples">examples folder</a>.</p>
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">Upload</button>
+</form>
+{% endblock %}

@@ -10,10 +10,11 @@ import posixpath
 
 from django.conf import settings
 from django.core import signing
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.clickjacking import xframe_options_exempt
 
+from .keys import answer_keys_csv, class_rows, file_link
 from .models import Activity, GeneratedFile, Generation
 
 
@@ -22,10 +23,6 @@ def _load(token, salt):
         return signing.loads(token, salt=salt, max_age=settings.EDURANDOM_LINK_MAX_AGE_SECONDS)
     except signing.BadSignature as exc:  # Also covers expired links.
         raise Http404("This link has expired. Open the activity from Moodle again.") from exc
-
-
-def _file_link(f: GeneratedFile):
-    return {"path": f.path, "size": f.size, "token": signing.dumps({"f": f.pk}, salt="download")}
 
 
 def home(request):
@@ -43,12 +40,12 @@ def generation_page(request, token):
     context = {
         "generation": generation,
         "activity": generation.activity,
-        "files": [_file_link(f) for f in generation.student_files() if f.path != "README.md"],
+        "files": [file_link(f) for f in generation.student_files() if f.path != "README.md"],
         "readme": readme.file.open("rb").read().decode("utf-8", "replace") if readme else "",
         "is_instructor": is_instructor,
     }
     if is_instructor:
-        context["key_files"] = [_file_link(f) for f in generation.key_files()]
+        context["key_files"] = [file_link(f) for f in generation.key_files()]
         context["class_token"] = signing.dumps({"a": str(generation.activity_id)}, salt="class")
     return render(request, "tool/generation.html", context)
 
@@ -57,16 +54,18 @@ def generation_page(request, token):
 def class_page(request, token):
     data = _load(token, "class")
     activity = get_object_or_404(Activity.objects.select_related("script"), pk=data["a"])
-    rows = []
-    for gen in activity.generations.prefetch_related("files").order_by("created_at"):
-        rows.append(
-            {
-                "generation": gen,
-                "files": [_file_link(f) for f in gen.student_files()],
-                "key_files": [_file_link(f) for f in gen.key_files()],
-            }
-        )
-    return render(request, "tool/class.html", {"activity": activity, "rows": rows})
+    return render(
+        request, "tool/class.html", {"activity": activity, "rows": class_rows(activity), "token": token}
+    )
+
+
+@xframe_options_exempt
+def class_keys(request, token):
+    data = _load(token, "class")
+    activity = get_object_or_404(Activity, pk=data["a"])
+    response = HttpResponse(answer_keys_csv(activity), content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="answer-keys-{activity.pk}.csv"'
+    return response
 
 
 @xframe_options_exempt

@@ -2,9 +2,14 @@
 {% block content %}
 <p class="eyebrow">For teachers using R with Moodle</p>
 <h1>A different dataset for <span class="highlight">every student</span>.</h1>
-<p>Per-student datasets for your LMS, generated from your own R scripts.</p>
-<ul class="stack">
-  <li>Moodle admins: register this tool with the URL from <a href="{% url 'lti:register' %}">the registration page</a>.</li>
-  <li>Educators: upload scripts and create activities in the <a href="{% url 'admin:index' %}">admin</a>.</li>
-</ul>
+<p>Per-student datasets for your LMS, generated from your own R or Python scripts.</p>
+<p>
+  {% if user.is_authenticated %}
+    <a class="button" href="{% url 'dashboard' %}">Go to your dashboard</a>
+  {% else %}
+    <a class="button" href="{% url 'account_signup' %}">Sign up</a>
+    <a class="button secondary" href="{% url 'account_login' %}">Sign in</a>
+  {% endif %}
+</p>
+<p class="muted">Moodle admins: register edurandom with the URL on <a href="{% url 'lti:register' %}">the registration page</a>.</p>
 {% endblock %}

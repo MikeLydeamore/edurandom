@@ -4,6 +4,7 @@
 <h1>{{ activity.title }}</h1>
 <p class="muted">Script: {{ activity.script.name }}. Parameters: <code>{{ activity.params_json }}</code>.
   Students are listed by their Moodle user id and pseudonymous key; names will come from the Moodle roster in a later version.</p>
+<p><a class="button" href="{% url 'class_keys' token %}">Download all answer keys (CSV)</a></p>
 <div class="table-wrap">
 <table>
   <tr><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>

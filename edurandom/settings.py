@@ -44,6 +44,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.github",
+    "allauth.socialaccount.providers.google",
+    "allauth.socialaccount.providers.microsoft",
     "pylti1p3.contrib.django.lti1p3_tool_config",
     "tool",
 ]
@@ -56,6 +62,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     # The student-facing pages are shown inside Moodle in an iframe, so they are
     # marked with @xframe_options_exempt. Everything else (the admin) is not.
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -66,7 +73,8 @@ ROOT_URLCONF = "edurandom.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        # Project-wide template overrides (e.g. allauth pages) live in templates/.
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -106,6 +114,40 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+# --- Educator accounts (django-allauth) -------------------------------------
+# Educators sign up with an email address, or with GitHub, Google or Microsoft
+# once that provider's OAuth app keys are set in the environment. A provider
+# without keys simply doesn't appear on the login page.
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+LOGIN_REDIRECT_URL = "dashboard"
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+ACCOUNT_EMAIL_VERIFICATION = os.environ.get("EDURANDOM_EMAIL_VERIFICATION", "none" if DEBUG else "mandatory")
+ACCOUNT_LOGOUT_ON_GET = False
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True  # sign in with GitHub to an account with the same verified email
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+
+
+def _oauth_app(prefix):
+    client_id = os.environ.get(f"{prefix}_CLIENT_ID", "")
+    secret = os.environ.get(f"{prefix}_CLIENT_SECRET", "")
+    return [{"client_id": client_id, "secret": secret}] if client_id and secret else []
+
+
+SOCIALACCOUNT_PROVIDERS = {
+    "github": {"APPS": _oauth_app("GITHUB"), "SCOPE": ["user:email"]},
+    "google": {"APPS": _oauth_app("GOOGLE"), "SCOPE": ["profile", "email"]},
+    "microsoft": {"APPS": _oauth_app("MICROSOFT"), "TENANT": "organizations"},
+}
+
+# Locally, emails (password resets, verification links) are printed to the
+# terminal instead of being sent.
+EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "edurandom <noreply@example.com>")
+
 LANGUAGE_CODE = "en-au"
 TIME_ZONE = "UTC"
 USE_I18N = True
@@ -137,6 +179,7 @@ if not DEBUG:
 # start one locked-down container per job (Fly.io Machines).
 EDURANDOM_RUNNER = os.environ.get("EDURANDOM_RUNNER", "local")
 EDURANDOM_RSCRIPT = os.environ.get("EDURANDOM_RSCRIPT", "Rscript")
+EDURANDOM_PYTHON = os.environ.get("EDURANDOM_PYTHON", "python3")
 EDURANDOM_RUN_TIMEOUT_SECONDS = int(os.environ.get("EDURANDOM_RUN_TIMEOUT_SECONDS", "60"))
 EDURANDOM_MAX_OUTPUT_FILES = int(os.environ.get("EDURANDOM_MAX_OUTPUT_FILES", "20"))
 EDURANDOM_MAX_OUTPUT_BYTES = int(os.environ.get("EDURANDOM_MAX_OUTPUT_BYTES", str(50 * 1024 * 1024)))

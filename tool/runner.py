@@ -1,6 +1,6 @@
 """Running an educator's script for one student.
 
-Only a "local" runner exists so far: it calls Rscript on the same machine as
+Only a "local" runner exists so far: it calls Rscript (or Python) on the same machine as
 the web app. It enforces a time limit and output limits but is NOT a sandbox,
 so use it for local development with your own scripts only. The production
 runner will start one locked-down container per job (no network, read-only
@@ -8,6 +8,7 @@ filesystem, CPU and memory caps) on Fly.io Machines, behind the same
 run_generation() interface.
 """
 
+import json
 import logging
 import subprocess
 import tempfile
@@ -23,7 +24,9 @@ from .rliteral import to_r
 
 logger = logging.getLogger(__name__)
 
-R_HARNESS = Path(__file__).resolve().parent.parent / "runner" / "r" / "run_generate.R"
+RUNNER_DIR = Path(__file__).resolve().parent.parent / "runner"
+R_HARNESS = RUNNER_DIR / "r" / "run_generate.R"
+PYTHON_HARNESS = RUNNER_DIR / "python" / "run_generate.py"
 
 
 class RunError(Exception):
@@ -42,10 +45,23 @@ def _collect_outputs(outdir: Path):
     return files
 
 
-def _run_r_locally(script_path: Path, payload: dict, outdir: Path, workdir: Path) -> str:
-    input_path = workdir / "input.R"
-    input_path.write_text(f"edurandom_input <- {to_r(payload)}\n", encoding="utf-8")
-    cmd = [settings.EDURANDOM_RSCRIPT, "--vanilla", str(R_HARNESS), str(script_path), str(input_path), str(outdir)]
+def _command(language: str, script_path: Path, payload: dict, outdir: Path, workdir: Path):
+    if language == "r":
+        input_path = workdir / "input.R"
+        try:
+            input_path.write_text(f"edurandom_input <- {to_r(payload)}\n", encoding="utf-8")
+        except (TypeError, ValueError) as exc:
+            raise RunError(f"Bad activity parameters: {exc}") from exc
+        return [settings.EDURANDOM_RSCRIPT, "--vanilla", str(R_HARNESS), str(script_path), str(input_path), str(outdir)]
+    if language == "python":
+        input_path = workdir / "input.json"
+        input_path.write_text(json.dumps(payload), encoding="utf-8")
+        return [settings.EDURANDOM_PYTHON, "-I", str(PYTHON_HARNESS), str(script_path), str(input_path), str(outdir)]
+    raise RunError(f"Language {language!r} is not supported yet.")
+
+
+def _run_locally(language: str, script_path: Path, payload: dict, outdir: Path, workdir: Path) -> str:
+    cmd = _command(language, script_path, payload, outdir, workdir)
     try:
         proc = subprocess.run(
             cmd,
@@ -57,10 +73,10 @@ def _run_r_locally(script_path: Path, payload: dict, outdir: Path, workdir: Path
     except subprocess.TimeoutExpired as exc:
         raise RunError(f"The script took longer than {settings.EDURANDOM_RUN_TIMEOUT_SECONDS} seconds.") from exc
     except FileNotFoundError as exc:
-        raise RunError(f"Could not find Rscript ({settings.EDURANDOM_RSCRIPT}). Is R installed?") from exc
+        raise RunError(f"Could not find {cmd[0]}. Is it installed?") from exc
     log = (proc.stdout + proc.stderr).strip()
     if proc.returncode != 0:
-        raise RunError(log or f"Rscript exited with code {proc.returncode}.")
+        raise RunError(log or f"The script exited with code {proc.returncode}.")
     return log
 
 
@@ -81,18 +97,12 @@ def run_generation(generation: Generation) -> Generation:
         workdir = Path(tmp)
         outdir = workdir / "out"
         outdir.mkdir()
-        script_path = workdir / (Path(script.source.name).name or "generate.R")
+        script_path = workdir / Path(script.source.name).name
         with script.source.open("rb") as src:
             script_path.write_bytes(src.read())
 
         try:
-            if script.language != "r":
-                raise RunError(f"Language {script.language!r} is not supported yet.")
-            try:
-                to_r(payload)
-            except (TypeError, ValueError) as exc:
-                raise RunError(f"Bad activity parameters: {exc}") from exc
-            log = _run_r_locally(script_path, payload, outdir, workdir)
+            log = _run_locally(script.language, script_path, payload, outdir, workdir)
             outputs = _collect_outputs(outdir)
         except RunError as exc:
             logger.warning("Generation %s failed: %s", generation.pk, exc)

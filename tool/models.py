@@ -2,7 +2,10 @@ import json
 import secrets
 import uuid
 
+from django.conf import settings
 from django.db import models
+
+PREVIEW_ISSUER = "edurandom:preview"
 
 
 def script_upload_path(instance, filename):
@@ -26,11 +29,16 @@ class Script(models.Model):
     """
 
     LANGUAGE_R = "r"
-    LANGUAGES = [(LANGUAGE_R, "R")]
+    LANGUAGE_PYTHON = "python"
+    LANGUAGES = [(LANGUAGE_R, "R"), (LANGUAGE_PYTHON, "Python")]
+    EXTENSIONS = {LANGUAGE_R: ".r", LANGUAGE_PYTHON: ".py"}
 
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="scripts"
+    )
     name = models.CharField(max_length=200)
     language = models.CharField(max_length=10, choices=LANGUAGES, default=LANGUAGE_R)
-    source = models.FileField(upload_to=script_upload_path, help_text="An .R file that defines generate().")
+    source = models.FileField(upload_to=script_upload_path, help_text="An .R or .py file that defines generate().")
     description = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -47,6 +55,9 @@ class Activity(models.Model):
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="activities"
+    )
     title = models.CharField(max_length=200)
     script = models.ForeignKey(Script, on_delete=models.PROTECT, related_name="activities")
     params = models.JSONField(default=dict, blank=True, help_text='Passed to generate() as params, e.g. {"n": 100}.')
@@ -92,6 +103,10 @@ class Generation(models.Model):
 
     def __str__(self):
         return f"{self.activity} / {self.student_key}"
+
+    @property
+    def is_preview(self):
+        return self.issuer == PREVIEW_ISSUER
 
     def student_files(self):
         return [f for f in self.files.all() if not f.is_key]

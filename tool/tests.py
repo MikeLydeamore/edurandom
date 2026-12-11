@@ -36,7 +36,7 @@ class SeedTests(TestCase):
 class RunnerTests(TestCase):
     def setUp(self):
         call_command("load_example", stdout=io.StringIO())
-        self.activity = Activity.objects.get()
+        self.activity = Activity.objects.get(script__language="r")
 
     def make_generation(self, subject):
         return Generation.objects.create(
@@ -81,7 +81,7 @@ class RunnerTests(TestCase):
 class PageTests(TestCase):
     def setUp(self):
         call_command("load_example", stdout=io.StringIO())
-        self.activity = Activity.objects.get()
+        self.activity = Activity.objects.get(script__language="r")
         self.gen = Generation.objects.create(
             activity=self.activity, issuer="i", subject="s", seed=1, student_key="k", status=Generation.READY
         )
@@ -105,3 +105,96 @@ class PageTests(TestCase):
 
     def test_jwks_endpoint(self):
         self.assertEqual(self.client.get(reverse("lti:jwks")).json(), {"keys": []})
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="edurandom-test-media-"))
+class PythonRunnerTests(TestCase):
+    def setUp(self):
+        call_command("load_example", stdout=io.StringIO())
+        self.activity = Activity.objects.get(script__language="python")
+
+    def test_python_example_runs_and_is_reproducible(self):
+        def gen(subject):
+            return run_generation(
+                Generation.objects.create(
+                    activity=self.activity, issuer="i", subject=subject,
+                    seed=derive_seed(self.activity.secret, "i", subject), student_key=subject,
+                )
+            )
+
+        a = gen("1")
+        self.assertEqual(a.status, Generation.READY, a.log)
+        self.assertEqual(sorted(f.path for f in a.files.all()), ["README.md", "data.csv", "key/answers.csv"])
+        data = a.files.get(path="data.csv").file.open("rb").read()
+        self.assertEqual(data, run_generation(a).files.get(path="data.csv").file.open("rb").read())
+        self.assertNotEqual(data, gen("2").files.get(path="data.csv").file.open("rb").read())
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="edurandom-test-media-"))
+class EducatorTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        self.user = get_user_model().objects.create_user("ed", "ed@example.com", "pw-123456!")
+        self.other = get_user_model().objects.create_user("other", "other@example.com", "pw-123456!")
+        self.client.force_login(self.user)
+
+    def upload(self, name, content, language="r"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        return self.client.post(
+            reverse("script_new"),
+            {"name": "My script", "language": language, "source": SimpleUploadedFile(name, content)},
+        )
+
+    def test_dashboard_requires_sign_in(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 302)
+
+    def test_upload_checks_extension_and_generate(self):
+        self.assertContains(self.upload("x.py", b"def generate(): pass"), "should be a .r file")
+        self.assertContains(self.upload("x.R", b"f <- 1"), "must define a function called generate")
+        resp = self.upload("x.R", b"generate <- function(seed, student, params, outdir) {}")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.user.scripts.count(), 1)
+
+    def test_activity_params_must_be_json_object(self):
+        from .models import Script
+
+        script = Script.objects.create(name="s", owner=self.user, source="x.R")
+        resp = self.client.post(reverse("activity_new"), {"title": "t", "script": script.pk, "params": "[1]"})
+        self.assertContains(resp, "must be a JSON object")
+        resp = self.client.post(reverse("activity_new"), {"title": "t", "script": script.pk, "params": '{"n": 3}'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(Activity.objects.get(title="t").params, {"n": 3})
+
+    def test_cannot_see_someone_elses_activity(self):
+        from .models import Script
+
+        script = Script.objects.create(name="s", owner=self.other, source="x.R")
+        activity = Activity.objects.create(title="theirs", script=script, owner=self.other)
+        self.assertEqual(self.client.get(reverse("activity_detail", args=[activity.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("activity_keys", args=[activity.pk])).status_code, 404)
+
+    def test_preview_and_answer_keys(self):
+        if not HAVE_R:
+            self.skipTest("Rscript not installed")
+        call_command("load_example", stdout=io.StringIO())
+        activity = Activity.objects.get(script__language="r")
+        activity.owner = self.user
+        activity.save()
+        resp = self.client.post(reverse("activity_detail", args=[activity.pk]), {"seed": 7})
+        self.assertContains(resp, "Answer key")
+        self.assertContains(resp, "&quot;x&quot;,&quot;y&quot;")  # first lines of data.csv shown
+
+        # Previews don't count as students; real students appear in the keys CSV.
+        for subject in ("10", "11"):
+            run_generation(
+                Generation.objects.create(
+                    activity=activity, issuer="http://moodle", subject=subject,
+                    seed=derive_seed(activity.secret, "http://moodle", subject), student_key=f"k{subject}",
+                )
+            )
+        rows = list(csv.DictReader(io.StringIO(self.client.get(reverse("activity_keys", args=[activity.pk])).content.decode())))
+        self.assertEqual([r["moodle_user_id"] for r in rows], ["10", "11"])
+        self.assertIn("true_slope", rows[0])

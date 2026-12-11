@@ -1,0 +1,54 @@
+{% extends "tool/educator_base.html" %}
+{% block title %}{{ activity.title }} · edurandom{% endblock %}
+{% block page %}
+<h1>{{ activity.title }}</h1>
+<p class="muted">Script: <a href="{% url 'script_detail' activity.script.pk %}">{{ activity.script.name }}</a>
+  ({{ activity.script.get_language_display }}). Parameters: <code>{{ activity.params_json }}</code>.</p>
+
+<h2>Preview a student's data</h2>
+<p class="muted">Runs the script with a test seed, exactly as it will run for a student. Try a few seeds to check the data varies the way you want.</p>
+<form method="post">
+  {% csrf_token %}
+  {{ preview_form.as_p }}
+  <button type="submit">Run preview</button>
+</form>
+{% if preview %}
+  {% if preview.status == "ready" %}
+  <div class="box">
+    <p>Seed {{ preview.seed }}: finished in {{ preview.duration_seconds|floatformat:2 }} s.
+      For a class of 300 that's roughly {% widthratio preview.duration_seconds 1 300 %} seconds of compute, once.</p>
+    {% for f in preview_files %}
+      <h3>{% if f.is_key %}Answer key: {% endif %}<a href="{% url 'download' f.token %}">{{ f.path }}</a> <span class="muted">{{ f.size|filesizeformat }}</span></h3>
+      {% if f.head %}<pre>{{ f.head }}{% if f.more %}
+&hellip;{% endif %}</pre>{% endif %}
+    {% endfor %}
+    {% if preview.log %}<details><summary>Script output</summary><pre>{{ preview.log }}</pre></details>{% endif %}
+  </div>
+  {% else %}
+  <div class="box error"><p>The script failed with seed {{ preview.seed }}:</p><pre>{{ preview.log }}</pre></div>
+  {% endif %}
+{% endif %}
+
+<h2>Use it in Moodle</h2>
+<p>In your Moodle course, add an <strong>edurandom</strong> activity, click <strong>Select content</strong> and choose <em>{{ activity.title }}</em>.</p>
+
+<h2>Students</h2>
+{% if rows %}
+<p><a class="button" href="{% url 'activity_keys' activity.pk %}">Download all answer keys (CSV)</a></p>
+<div class="table-wrap"><table>
+  <tr><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
+  {% for row in rows %}
+  <tr>
+    <td>{{ row.generation.subject }}</td>
+    <td><code>{{ row.generation.student_key }}</code></td>
+    <td>{{ row.generation.seed }}</td>
+    <td><span class="badge badge-{{ row.generation.status }}">{{ row.generation.status }}</span></td>
+    <td>{% for f in row.files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
+    <td>{% for f in row.key_files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<p class="muted">No students have opened this activity yet.</p>
+{% endif %}
+{% endblock %}
