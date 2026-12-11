@@ -1,4 +1,4 @@
-{% extends "tool/base.html" %}
+{% extends "tool/embedded.html" %}
 {% block head %}{% if generation.status == "pending" or generation.status == "running" %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block title %}{{ activity.title }}{% endblock %}
 {% block content %}
