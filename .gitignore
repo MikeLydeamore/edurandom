@@ -9,3 +9,5 @@ dev/moodle/moodle/
 node_modules/
 dev/e2e/screenshots/
 dev/e2e/package*.json
+.vercel/
+.env.local

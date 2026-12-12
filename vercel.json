@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "sh vercel-build.sh",
+  "functions": {
+    "edurandom/wsgi.py": {
+      "maxDuration": 120,
+      "excludeFiles": "{dev/**,.git/**,media/**,staticfiles/**}"
+    }
+  }
+}
