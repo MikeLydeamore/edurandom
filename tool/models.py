@@ -183,6 +183,10 @@ class Generation(models.Model):
     # For file-set activities: which variant this student was given.
     variant = models.ForeignKey(Variant, null=True, blank=True, on_delete=models.SET_NULL, related_name="generations")
     student_key = models.CharField(max_length=32)
+    # Set when this person has opened the activity as a teacher. Teachers no
+    # longer get a dataset, but ones made before that are kept out of the
+    # class list, answer keys and zip.
+    is_instructor = models.BooleanField(default=False)
     status = models.CharField(max_length=10, choices=STATUSES, default=PENDING)
     log = models.TextField(blank=True)
     duration_seconds = models.FloatField(null=True, blank=True)

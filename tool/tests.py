@@ -731,3 +731,12 @@ class LaunchTests(TestCase):
         self.assertIn("/view/", resp["Location"])
         self.assertEqual(Generation.objects.get(activity=self.activity).status, Generation.PENDING)
         run.assert_not_called()
+
+    def test_teacher_launch_hides_their_old_dataset_from_the_class(self):
+        from .keys import student_generations
+
+        Generation.objects.create(
+            activity=self.activity, issuer="https://moodle.example", subject="7", seed=1, student_key="k"
+        )
+        self.launch(teacher=True)
+        self.assertEqual(list(student_generations(self.activity)), [])

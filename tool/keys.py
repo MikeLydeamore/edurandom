@@ -15,7 +15,7 @@ def file_link(f: GeneratedFile):
 
 def student_generations(activity):
     return (
-        activity.generations.exclude(issuer=PREVIEW_ISSUER)
+        activity.generations.exclude(issuer=PREVIEW_ISSUER).exclude(is_instructor=True)
         .select_related("variant")
         .prefetch_related("files")
         .order_by("created_at")

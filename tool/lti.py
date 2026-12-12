@@ -113,6 +113,9 @@ def launch(request):
     if _is_instructor(message_launch):
         # Teachers don't need a dataset of their own: take them to the class
         # page. They can preview sample data on the edurandom site.
+        Generation.objects.filter(activity=activity, issuer=data["iss"], subject=data["sub"]).update(
+            is_instructor=True
+        )
         token = signing.dumps({"a": str(activity.pk)}, salt="class")
         return redirect("class", token=token)
 
