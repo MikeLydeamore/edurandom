@@ -1,3 +1,19 @@
 {% extends "tool/educator_base.html" %}
+{% comment %}
+  Shell for every allauth page (sign in, sign up, password reset, email
+  settings...). allauth pages fill a block called "content", the same name the
+  site base uses for the inside of <main>, so this replaces <main> itself to
+  wrap their content in a card. Entrance pages (signed-out flows) use a narrow
+  centred card; see layouts/entrance.html.
+{% endcomment %}
 {% block title %}{% block head_title %}{% endblock head_title %} · edurandom{% endblock %}
-{% block page %}<div class="card">{% block body %}{% endblock body %}</div>{% endblock %}
+{% block head %}{% block extra_head %}{% endblock extra_head %}{% endblock %}
+{% block main %}
+  <main class="account-main {% block main_class %}account-manage{% endblock %}">
+    {% for message in messages %}<div class="box">{{ message }}</div>{% endfor %}
+    <div class="card account-card">
+      {% block content %}{% endblock content %}
+    </div>
+    {% block extra_body %}{% endblock extra_body %}
+  </main>
+{% endblock %}

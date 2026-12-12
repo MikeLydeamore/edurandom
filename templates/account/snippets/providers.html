@@ -1,0 +1,18 @@
+{% comment %}
+  Third-party sign-in buttons for the sign-in and sign-up pages, followed by an
+  "or" divider when the email form comes after. Shows nothing when no provider
+  has keys configured. Pass verb ("Sign up with" / "Continue with"),
+  process ("login"), and divider_text.
+{% endcomment %}
+{% load allauth socialaccount %}
+{% get_providers as socialaccount_providers %}
+{% if socialaccount_providers %}
+  {% element provider_list %}
+    {% for provider in socialaccount_providers %}
+      {% provider_login_url provider process=process as href %}
+      {% element provider name=provider.name provider_id=provider.id href=href verb=verb %}{% endelement %}
+    {% endfor %}
+  {% endelement %}
+  {% include "socialaccount/snippets/login_extra.html" %}
+  {% if not SOCIALACCOUNT_ONLY %}<div class="divider" role="separator"><span>{{ divider_text }}</span></div>{% endif %}
+{% endif %}

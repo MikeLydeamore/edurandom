@@ -20,9 +20,11 @@
     </div>
   </header>
   {% endblock %}
+  {% block main %}
   <main>
     {% block content %}{% endblock %}
   </main>
+  {% endblock %}
   {% block footer %}
   <footer class="site-footer"><div class="inner">edurandom: per-student datasets for your LMS.</div></footer>
   {% endblock %}

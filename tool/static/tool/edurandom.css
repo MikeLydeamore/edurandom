@@ -307,3 +307,73 @@ ul.files li {
   border: var(--outline);
 }
 ul.files .muted { font-size: 0.875rem; }
+
+/* ---------- Account pages (sign in, sign up, password reset...) ---------- */
+
+.account-main .account-card { margin: 0; padding: 2rem; }
+.account-manage { max-width: 48rem; }
+.account-entrance { max-width: 30rem; padding-top: 3rem; }
+.account-entrance .box { margin: 0 0 1rem; }
+.account-card h1 { font-size: 1.75rem; }
+.account-card .eyebrow { margin-bottom: 0.4rem; }
+.account-lede { margin-bottom: 1.5rem; }
+
+.account-form .field { margin-bottom: 1.1rem; }
+.account-form .field-check { display: flex; align-items: center; gap: 0.5rem; }
+.account-form .field-check label { margin: 0; font-weight: 400; }
+.account-form .field-check input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
+.account-form .helptext ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.account-form .helptext li + li { margin-top: 0.1rem; }
+.account-form .has-error input { border-color: var(--warn-line); }
+.form-errors .errorlist { margin: 0; color: inherit; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+
+/* Signed-out pages: one full-width main button */
+.account-entrance .form-actions button[type="submit"] { width: 100%; justify-content: center; }
+
+.account-switch {
+  margin: 1.75rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--row);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+/* Third-party sign-in buttons: stack, so any number of providers fits */
+.provider-list { display: grid; gap: 0.6rem; margin: 0 0 1.5rem; }
+.provider-button {
+  width: 100%;
+  justify-content: center;
+  gap: 0.65rem;
+  font-weight: 600;
+}
+a.button.provider-button:hover { background: var(--tint); }
+.provider-icon { width: 1.2rem; height: 1.2rem; flex: none; }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+  font: 500 0.75rem var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--row); }
+
+hr.rule { border: 0; border-top: 1px solid var(--row); margin: 1.5rem 0; }
+.button-group { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+.button-group.vertical { flex-direction: column; }
+.button-group.vertical > * { justify-content: center; }
+.panel + .panel { margin-top: 2rem; }
+
+button.danger, a.button.danger { color: var(--warn-ink); border-color: var(--warn-line); }
+button.danger:hover, a.button.danger:hover { color: var(--warn-ink); background: var(--warn-bg); }
+.account-form + p { margin-top: 1.25rem; }
+.account-form .helptext ul { font-size: 0.8rem; }
+.form-errors { padding: 0.75rem 1rem; margin: 0 0 1.25rem; }
+@media (max-width: 30rem) {
+  .account-entrance { padding: 1.5rem 0.75rem 2.5rem; }
+  .account-main .account-card { padding: 1.5rem 1.25rem; }
+}

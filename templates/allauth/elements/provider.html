@@ -1,0 +1,9 @@
+{% comment %}
+  One third-party sign-in button. "verb" comes from account/snippets/providers.html
+  ("Sign up with" / "Continue with"); other pages (account connections) fall
+  back to "Continue with".
+{% endcomment %}
+<a class="button secondary provider-button provider-{{ attrs.provider_id }}" href="{{ attrs.href }}">
+  {% include "allauth/elements/provider_icon.html" with provider_id=attrs.provider_id %}
+  <span>{{ attrs.verb|default:"Continue with" }} {{ attrs.name }}</span>
+</a>
