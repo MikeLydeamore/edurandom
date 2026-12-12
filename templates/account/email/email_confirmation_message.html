@@ -1,0 +1,13 @@
+{% extends "account/email/base_message.html" %}
+{% block heading %}Confirm your email address{% endblock heading %}
+{% block heading_text %}Confirm your email address{% endblock heading_text %}
+{% block content %}
+<p style="margin:0 0 16px;">Confirm that <strong style="color:#111827;">{{ email }}</strong> is yours so Moodle can show your edurandom activities when you add edurandom to a course.</p>
+{% if code %}
+<p style="margin:0 0 8px;">Your code is:</p>
+<p style="margin:0 0 16px;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:28px;font-weight:600;letter-spacing:0.15em;color:#111827;background:#FDE047;display:inline-block;padding:6px 14px;border:1px solid #111827;">{{ code }}</p>
+<p style="margin:0;">Enter it in the browser window where you asked for it.</p>
+{% else %}
+{% include "account/email/_button.html" with url=activate_url label="Confirm my email" %}
+{% endif %}
+{% endblock content %}

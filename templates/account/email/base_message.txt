@@ -1,0 +1,8 @@
+{% autoescape off %}{% block content %}{% endblock content %}
+
+--
+edurandom: per-student datasets for Moodle
+{{ request.scheme|default:'https' }}://{{ current_site.domain }}/
+
+You're getting this because someone used this address on edurandom. If that wasn't you, you can ignore this email.
+{% endautoescape %}

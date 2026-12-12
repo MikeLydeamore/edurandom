@@ -1,0 +1,6 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}You already have an account
+
+Someone tried to sign up with {{ email }}, but there's already an edurandom account with that address. Sign in instead, or reset your password if you've forgotten it:
+
+{{ password_reset_url }}{% endblock content %}

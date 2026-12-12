@@ -1,0 +1,7 @@
+{% extends "account/email/base_message.html" %}
+{% block heading %}You already have an account{% endblock heading %}
+{% block heading_text %}You already have an account{% endblock heading_text %}
+{% block content %}
+<p style="margin:0 0 16px;">Someone tried to sign up with <strong style="color:#111827;">{{ email }}</strong>, but there's already an edurandom account with that address. Sign in instead, or reset your password if you've forgotten it.</p>
+{% include "account/email/_button.html" with url=password_reset_url label="Reset my password" %}
+{% endblock content %}

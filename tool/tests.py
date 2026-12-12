@@ -780,3 +780,32 @@ class DeepLinkPickerTests(TestCase):
         resp = self.picker("")
         self.assertEqual(list(resp.context["activities"]), [])
         self.assertContains(resp, "Use an activity code")
+
+
+@override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+class AccountEmailTests(TestCase):
+    def test_signup_sends_a_styled_verification_email(self):
+        from django.core import mail
+
+        self.client.post(
+            reverse("account_signup"),
+            {"email": "new@uni.example", "password1": "Xyzzy-12345!", "password2": "Xyzzy-12345!"},
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        msg = mail.outbox[0]
+        self.assertEqual(msg.to, ["new@uni.example"])
+        self.assertEqual(msg.subject, "edurandom: Confirm your email address")
+        self.assertIn("/accounts/confirm-email/", msg.body)
+        html, mimetype = msg.alternatives[0]
+        self.assertEqual(mimetype, "text/html")
+        self.assertIn("Confirm my email", html)
+
+    def test_password_reset_email_has_a_link(self):
+        from django.contrib.auth import get_user_model
+        from django.core import mail
+
+        get_user_model().objects.create_user("t", "t@uni.example", "x")
+        self.client.post(reverse("account_reset_password"), {"email": "t@uni.example"})
+        self.assertEqual(mail.outbox[0].subject, "edurandom: Reset your password")
+        self.assertIn("/accounts/password/reset/key/", mail.outbox[0].body)
+

@@ -1,0 +1,8 @@
+{% extends "account/email/base_message.html" %}
+{% block heading %}No account for this address{% endblock heading %}
+{% block heading_text %}No account for this address{% endblock heading_text %}
+{% block content %}
+<p style="margin:0 0 16px;">Someone asked to reset the password for <strong style="color:#111827;">{{ email }}</strong>, but there's no edurandom account with that address.</p>
+<p style="margin:0;">If you signed up with GitHub, Google or Microsoft, sign in with that instead. If you don't have an account yet, you can make one.</p>
+{% include "account/email/_button.html" with url=signup_url label="Create an account" %}
+{% endblock content %}

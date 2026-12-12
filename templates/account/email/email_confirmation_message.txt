@@ -1,0 +1,12 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}Confirm your email address
+
+Confirm that {{ email }} is yours so Moodle can show your edurandom activities when you add edurandom to a course.
+
+{% if code %}Your code is:
+
+{{ code }}
+
+Enter it in the browser window where you asked for it.{% else %}Open this link to confirm:
+
+{{ activate_url }}{% endif %}{% endblock content %}

@@ -1,0 +1,6 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}No account for this address
+
+Someone asked to reset the password for {{ email }}, but there's no edurandom account with that address. If you signed up with GitHub, Google or Microsoft, sign in with that instead. If you don't have an account yet, you can make one here:
+
+{{ signup_url }}{% endblock content %}
