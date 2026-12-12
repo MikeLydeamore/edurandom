@@ -110,6 +110,12 @@ def launch(request):
             status=404,
         )
 
+    if _is_instructor(message_launch):
+        # Teachers don't need a dataset of their own: take them to the class
+        # page. They can preview sample data on the edurandom site.
+        token = signing.dumps({"a": str(activity.pk)}, salt="class")
+        return redirect("class", token=token)
+
     issuer, subject = data["iss"], data["sub"]
     generation = _get_or_create_generation(activity, issuer, subject)
     name = _launch_name(data)
@@ -125,7 +131,7 @@ def launch(request):
         # script takes a while: the page shows a spinner and starts the run.
         generation = run_generation(generation)
 
-    token = signing.dumps({"g": generation.pk, "i": _is_instructor(message_launch)}, salt="generation")
+    token = signing.dumps({"g": generation.pk, "i": False}, salt="generation")
     return redirect("generation", token=token)
 
 

@@ -696,3 +696,38 @@ class FileSetTests(TestCase):
         self.client.force_login(get_user_model().objects.create_user("o", "o@example.com", "pw-123456!"))
         self.assertEqual(self.client.get(reverse("variant_file", args=[vf.pk])).status_code, 404)
         self.assertEqual(self.client.get(reverse("file_set_detail", args=[FileSet.objects.get().pk])).status_code, 404)
+
+
+class LaunchTests(TestCase):
+    def setUp(self):
+        call_command("load_example", stdout=io.StringIO())
+        self.activity = Activity.objects.get(script__language="r")
+
+    def launch(self, teacher):
+        from .lti import CUSTOM_CLAIM
+
+        ml = mock.Mock()
+        ml.get_launch_data.return_value = {
+            "iss": "https://moodle.example", "sub": "7", CUSTOM_CLAIM: {"activity": str(self.activity.pk)}
+        }
+        ml.is_deep_link_launch.return_value = False
+        ml.is_resource_launch.return_value = True
+        ml.check_teacher_access.return_value = teacher
+        ml.check_teaching_assistant_access.return_value = False
+        ml.check_staff_access.return_value = False
+        with mock.patch("tool.lti._message_launch", return_value=ml), mock.patch("tool.lti.run_generation") as run:
+            resp = self.client.post(reverse("lti:launch"))
+        return resp, run
+
+    def test_teacher_goes_to_class_page_without_a_dataset(self):
+        resp, run = self.launch(teacher=True)
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/class/", resp["Location"])
+        self.assertFalse(Generation.objects.filter(activity=self.activity).exists())
+        run.assert_not_called()
+
+    def test_student_lands_on_preparing_page_without_waiting_for_the_run(self):
+        resp, run = self.launch(teacher=False)
+        self.assertIn("/view/", resp["Location"])
+        self.assertEqual(Generation.objects.get(activity=self.activity).status, Generation.PENDING)
+        run.assert_not_called()

@@ -7,6 +7,7 @@
 <p><a class="button" href="{% url 'class_keys' token %}">Download all answer keys (CSV)</a>
   <a class="button secondary" href="{% url 'class_bundle' token %}">Download all datasets (zip)</a></p>
 <p class="muted">The zip has a folder per student with their files and answer key, and <code>students.csv</code> saying which folder belongs to whom.</p>
+<p class="muted">To see what a student's data looks like, <a href="{% url 'activity_detail' activity.pk %}" target="_blank" rel="noopener">preview a sample dataset on edurandom</a> (opens in a new tab; sign in as the activity's owner).</p>
 <div class="table-wrap">
 <table>
   <tr><th>Name</th><th>Moodle user id</th><th>Student key</th><th>{% if activity.uses_file_set %}Variant{% else %}Seed{% endif %}</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
