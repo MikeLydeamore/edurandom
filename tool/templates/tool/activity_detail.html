@@ -54,6 +54,8 @@
       <li>Click <strong>Select content</strong> and choose <em>{{ activity.title }}</em>.</li>
       <li>Save. Each student who opens it gets their own files.</li>
     </ol>
+    <p class="muted">Moodle lists your activities if your Moodle email matches your edurandom email. If it doesn't, paste this activity code into the picker instead:</p>
+    <p><code class="activity-code">{{ activity.pk }}</code></p>
     <p class="muted">Don't see edurandom in Moodle? Your admin needs to <a href="{% url 'lti:register' %}">register it once</a>.</p>
   </aside>
 </div>

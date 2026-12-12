@@ -2,7 +2,7 @@
 {% block content %}
 <h1>Choose an edurandom activity</h1>
 {% if activities %}
-<p class="muted">Each student who opens the Moodle activity gets their own files, from a script or from a file set.</p>
+<p class="muted">Your activities on edurandom ({{ email }}). Each student who opens the Moodle activity gets their own files, from a script or from a file set.</p>
 <div class="table-wrap">
 <table>
   <tr><th>Activity</th><th>Uses</th><th>Parameters</th><th></th></tr>
@@ -22,7 +22,19 @@
   {% endfor %}
 </table>
 </div>
+{% elif email %}
+<div class="box"><p>There's no edurandom account with a verified email of <strong>{{ email }}</strong>, or it has no activities yet.
+  <a href="{% url 'dashboard' %}" target="_blank" rel="noopener">Open edurandom in a new tab</a>, sign up or sign in with that email, create an activity, then reload this page. Or paste an activity code below.</p></div>
 {% else %}
-<div class="box"><p>You don't have any edurandom activities yet. <a href="{% url 'dashboard' %}" target="_blank" rel="noopener">Open edurandom in a new tab</a>, upload a script or a file set and create an activity, then come back and reload this page.</p></div>
+<div class="box"><p>Moodle didn't tell edurandom your email, so it can't list your activities. Ask your Moodle admin to set "Share launcher's email with tool" to Always for edurandom, or paste an activity code below.</p></div>
 {% endif %}
+
+<h2>Use an activity code</h2>
+<p class="muted">Every activity's page on edurandom shows its code under "Add it to Moodle".</p>
+<form method="post" action="{% url 'lti:deep_link_choose' %}" class="inline-form">
+  <input type="hidden" name="launch_id" value="{{ launch_id }}">
+  <label for="activity-code" class="visually-hidden">Activity code</label>
+  <input id="activity-code" name="activity_id" required autocomplete="off" spellcheck="false" placeholder="e.g. 3f2b9c1e-…" size="40">
+  <button type="submit">Use this code</button>
+</form>
 {% endblock %}

@@ -18,6 +18,7 @@ teacher picked in Moodle's "Select content" dialog.
 
 import logging
 
+from allauth.account.models import EmailAddress
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
@@ -87,12 +88,14 @@ def launch(request):
     if message_launch.is_deep_link_launch():
         if not _is_instructor(message_launch):
             return _error(request, "Only teachers can choose an edurandom activity.", status=403)
+        email = (data.get("email") or "").strip()
         return render(
             request,
             "tool/deep_link.html",
             {
                 "launch_id": message_launch.get_launch_id(),
-                "activities": Activity.objects.select_related("script", "file_set").order_by("-created_at"),
+                "email": email,
+                "activities": _activities_for_email(email),
             },
         )
 
@@ -138,6 +141,18 @@ def launch(request):
     return redirect("generation", token=token)
 
 
+def _activities_for_email(email):
+    """Activities owned by the edurandom account with this verified email.
+
+    The picker shows only these. Any other activity can still be chosen by
+    pasting its code (its id), which only its owner can see.
+    """
+    if not email:
+        return Activity.objects.none()
+    owners = EmailAddress.objects.filter(email__iexact=email, verified=True).values("user_id")
+    return Activity.objects.filter(owner__in=owners).select_related("script", "file_set").order_by("-created_at")
+
+
 def _launch_name(data) -> str:
     """The launcher's name, if Moodle shares it ("Share launcher's name with tool")."""
     name = data.get("name") or " ".join(p for p in (data.get("given_name"), data.get("family_name")) if p)
@@ -175,9 +190,9 @@ def deep_link_choose(request):
         return _error(request, "Only teachers can choose an edurandom activity.", status=403)
 
     try:
-        activity = Activity.objects.get(pk=request.POST.get("activity_id", ""))
+        activity = Activity.objects.get(pk=request.POST.get("activity_id", "").strip())
     except (Activity.DoesNotExist, ValidationError, ValueError):
-        return _error(request, "Unknown activity.", status=404)
+        return _error(request, "There's no edurandom activity with that code. Go back and check it.", status=404)
 
     resource = (
         DeepLinkResource()
@@ -204,7 +219,8 @@ class EdurandomRegistration(DjangoDynamicRegistration):
         return self.request.build_absolute_uri(static("tool/logo.svg"))
 
     def get_claims(self):
-        return ["iss", "sub", "name"]
+        # email lets the content picker show the teacher their own activities.
+        return ["iss", "sub", "name", "email"]
 
     def get_scopes(self):
         return [NRPS_SCOPE]

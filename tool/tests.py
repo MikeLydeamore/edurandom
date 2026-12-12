@@ -740,3 +740,43 @@ class LaunchTests(TestCase):
         )
         self.launch(teacher=True)
         self.assertEqual(list(student_generations(self.activity)), [])
+
+
+class DeepLinkPickerTests(TestCase):
+    def setUp(self):
+        from allauth.account.models import EmailAddress
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        self.mine = User.objects.create_user("me", "teacher@uni.example", "x")
+        self.theirs = User.objects.create_user("them", "other@uni.example", "x")
+        EmailAddress.objects.create(user=self.mine, email="teacher@uni.example", verified=True, primary=True)
+        EmailAddress.objects.create(user=self.theirs, email="other@uni.example", verified=True, primary=True)
+        call_command("load_example", stdout=io.StringIO())
+        a = Activity.objects.first()
+        Activity.objects.filter(pk=a.pk).update(owner=self.theirs)
+        self.my_activity = Activity.objects.create(owner=self.mine, title="Mine", script=a.script)
+
+    def picker(self, email):
+        ml = mock.Mock()
+        ml.get_launch_data.return_value = {"iss": "i", "sub": "1", "email": email}
+        ml.is_deep_link_launch.return_value = True
+        ml.check_teacher_access.return_value = True
+        ml.get_launch_id.return_value = "launch-1"
+        with mock.patch("tool.lti._message_launch", return_value=ml):
+            return self.client.post(reverse("lti:launch"))
+
+    def test_picker_lists_only_the_teachers_own_activities(self):
+        resp = self.picker("Teacher@uni.example")
+        self.assertEqual(list(resp.context["activities"]), [self.my_activity])
+
+    def test_unverified_email_lists_nothing(self):
+        from allauth.account.models import EmailAddress
+
+        EmailAddress.objects.filter(user=self.mine).update(verified=False)
+        self.assertEqual(list(self.picker("teacher@uni.example").context["activities"]), [])
+
+    def test_no_email_lists_nothing_and_offers_a_code(self):
+        resp = self.picker("")
+        self.assertEqual(list(resp.context["activities"]), [])
+        self.assertContains(resp, "Use an activity code")
