@@ -105,7 +105,7 @@ The Moodle has one course, **Statistics 101**, with the teacher and three studen
 
 ### Adding your own script
 
-1. Go to http://localhost:8000 and click **Sign up** (any email works locally; nothing is sent), or sign in as `admin@example.com` / `admin`.
+1. Go to http://localhost:8000 and click **Sign up** (any email works locally; emails such as the verification link are printed in the app's terminal instead of being sent), or sign in as `admin@example.com` / `admin`.
 2. On your dashboard, click **Upload a script**, give it a name, pick R or Python and choose your file.
 3. Click **Create an activity with this script**, give it the title students will see, and optionally set parameters as JSON, e.g. `{"n": 100}`.
 4. On the activity page, **Preview a student's data** runs the script with any seed and shows the first lines of each file, including the answer key. Try a couple of seeds.
@@ -185,6 +185,22 @@ The deployed app keeps files in a private Cloudflare R2 bucket through [django-s
 | `EDURANDOM_S3_REGION` | optional; defaults to `auto`, which is what R2 wants |
 
 Preview deployments write new files under `preview/` in the same bucket, and the app never overwrites an existing object, so a preview can't change anything production made. Any other S3-compatible store (AWS S3, Backblaze B2, Tigris) works by changing these variables.
+
+### Email in production (Resend)
+
+edurandom sends email for two things: links to verify an educator's address and password resets. A verified address matters because Moodle's *Select content* picker only lists the activities of the edurandom account whose **verified** email matches the teacher's Moodle email.
+
+The deployed app sends through [Resend](https://resend.com) using [django-anymail](https://anymail.dev/). Resend's free plan allows 3,000 emails a month and 100 a day, with no card; past that it stops sending rather than billing. It only delivers to other people from a domain you have verified with DNS records (SPF and DKIM), so you need a domain or subdomain you control (not `*.vercel.app`).
+
+| Variable | Value |
+| --- | --- |
+| `RESEND_API_KEY` | a Resend API key with sending access only |
+| `DJANGO_DEFAULT_FROM_EMAIL` | the sender, on the verified domain, e.g. `edurandom <noreply@mail.example.org>` |
+| `EDURANDOM_EMAIL_VERIFICATION` | optional override: `none`, `optional` or `mandatory` |
+
+With a key set, verification is `optional`: new accounts are sent a link straight away, nobody is locked out, and anyone without a verified address sees a "Verify your email" notice on the dashboard (and can manage addresses from their email, top right). Without a key (and no `DJANGO_EMAIL_BACKEND`), a deployed app can't send email, so verification is `none` and the password reset page can't deliver. To use another provider over SMTP instead, set `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` plus `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD`.
+
+Locally, emails are printed in the terminal running the app, so you can copy the verification link from there.
 
 ### Local networking note
 

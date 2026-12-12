@@ -138,7 +138,6 @@ AUTHENTICATION_BACKENDS = [
 LOGIN_REDIRECT_URL = "dashboard"
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
-ACCOUNT_EMAIL_VERIFICATION = os.environ.get("EDURANDOM_EMAIL_VERIFICATION", "none" if DEBUG else "mandatory")
 ACCOUNT_LOGOUT_ON_GET = False
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True  # sign in with GitHub to an account with the same verified email
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
@@ -156,10 +155,43 @@ SOCIALACCOUNT_PROVIDERS = {
     "microsoft": {"APPS": _oauth_app("MICROSOFT"), "TENANT": "organizations"},
 }
 
-# Locally, emails (password resets, verification links) are printed to the
-# terminal instead of being sent.
-EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+# --- Email (verification links, password resets) ---------------------------
+# With RESEND_API_KEY set, email goes out through Resend's HTTP API (via
+# django-anymail). DJANGO_DEFAULT_FROM_EMAIL must then be an address on a
+# domain verified in Resend, e.g. "edurandom <noreply@mail.example.org>".
+# DJANGO_EMAIL_BACKEND picks any other Django backend (e.g. SMTP with the
+# usual EMAIL_HOST settings). With neither, emails are printed to the terminal,
+# which is what local development uses; on a server nobody would see them.
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
 DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "edurandom <noreply@example.com>")
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+if os.environ.get("DJANGO_EMAIL_BACKEND"):
+    EMAIL_BACKEND = os.environ["DJANGO_EMAIL_BACKEND"]
+    EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", EMAIL_PORT == 587)
+    EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
+elif RESEND_API_KEY:
+    EMAIL_BACKEND = "anymail.backends.resend.EmailBackend"
+    ANYMAIL = {"RESEND_API_KEY": RESEND_API_KEY}
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+CAN_SEND_EMAIL = EMAIL_BACKEND != "django.core.mail.backends.console.EmailBackend" or DEBUG
+
+# Verification is "optional" whenever email can actually be delivered: new
+# accounts get a link straight away, but nobody is locked out, and anyone who
+# signed up before email worked can verify from the dashboard. Moodle's content
+# picker only matches a teacher to a *verified* address (tool/lti.py), so that
+# is what verifying unlocks. On a server that can't send email it is "none",
+# since a link nobody receives would only get in the way.
+# EDURANDOM_EMAIL_VERIFICATION ("none", "optional", "mandatory") overrides it.
+ACCOUNT_EMAIL_VERIFICATION = os.environ.get(
+    "EDURANDOM_EMAIL_VERIFICATION", "optional" if CAN_SEND_EMAIL else "none"
+)
+ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "edurandom: "
 
 LANGUAGE_CODE = "en-au"
 TIME_ZONE = "UTC"
