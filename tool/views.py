@@ -56,7 +56,7 @@ def generation_page(request, token):
 @xframe_options_exempt
 def class_page(request, token):
     data = _load(token, "class")
-    activity = get_object_or_404(Activity.objects.select_related("script"), pk=data["a"])
+    activity = get_object_or_404(Activity.objects.select_related("script", "file_set"), pk=data["a"])
     return render(
         request, "tool/class.html", {"activity": activity, "rows": class_rows(activity), "token": token}
     )
@@ -81,13 +81,18 @@ def class_bundle(request, token):
 def download(request, token):
     data = _load(token, "download")
     f = get_object_or_404(GeneratedFile, pk=data["f"])
-    filename = posixpath.basename(f.path)
+    return serve_stored(f.file, f.path)
+
+
+def serve_stored(fieldfile, path):
+    """Download a stored file, named after the last part of path."""
+    filename = posixpath.basename(path)
     if settings.USE_S3:
         # Send the browser straight to the private bucket with a link that
         # expires in a few minutes. Vercel can't return bodies over 4.5 MB, and
         # this keeps big files off the app entirely.
         disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
         return HttpResponseRedirect(
-            f.file.storage.url(f.file.name, parameters={"ResponseContentDisposition": disposition})
+            fieldfile.storage.url(fieldfile.name, parameters={"ResponseContentDisposition": disposition})
         )
-    return FileResponse(f.file.open("rb"), as_attachment=True, filename=filename)
+    return FileResponse(fieldfile.open("rb"), as_attachment=True, filename=filename)

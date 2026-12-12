@@ -4,7 +4,8 @@ from pathlib import Path
 from django import forms
 from django.conf import settings
 
-from .models import Activity, Script
+from .filesets import parse_zip
+from .models import Activity, FileSet, Script
 from .packages import detect, invalid_names
 
 MAX_SCRIPT_BYTES = 1024 * 1024
@@ -99,12 +100,52 @@ class ActivityForm(forms.ModelForm):
 
     class Meta:
         model = Activity
-        fields = ["title", "script", "params"]
+        fields = ["title", "script", "file_set", "params"]
+        help_texts = {
+            "script": "Runs once for each student.",
+            "file_set": "Or hand out ready-made files: each student gets the next variant in turn.",
+        }
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["script"].empty_label = "None"
+        self.fields["file_set"].empty_label = "None"
         if user is not None:
             self.fields["script"].queryset = Script.objects.filter(owner=user).order_by("name")
+            self.fields["file_set"].queryset = FileSet.objects.filter(owner=user).order_by("name")
+        # Only show the choice teachers actually have.
+        if not self.fields["file_set"].queryset.exists():
+            del self.fields["file_set"]
+        elif not self.fields["script"].queryset.exists():
+            del self.fields["script"]
+            self.fields["params"].widget = forms.HiddenInput()
+
+    def clean(self):
+        cleaned = super().clean()
+        script, file_set = cleaned.get("script"), cleaned.get("file_set")
+        if bool(script) == bool(file_set):
+            raise forms.ValidationError("Choose either a script or a file set.")
+        if file_set:
+            cleaned["params"] = {}
+        return cleaned
+
+
+class FileSetForm(forms.ModelForm):
+    archive = forms.FileField(
+        label="Zip file",
+        help_text="One folder per variant. Everything in a folder goes to the student; a key/ folder inside it is the answer key.",
+        widget=forms.ClearableFileInput(attrs={"accept": ".zip,application/zip"}),
+    )
+
+    class Meta:
+        model = FileSet
+        fields = ["name", "archive", "description"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+    def clean_archive(self):
+        upload = self.cleaned_data["archive"]
+        self.zip, self.variants = parse_zip(upload)
+        return upload
 
 
 class PreviewForm(forms.Form):

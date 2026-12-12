@@ -5,17 +5,18 @@
   <div>
     <p class="eyebrow">Dashboard</p>
     <h1>Your activities</h1>
-    <p class="lede muted">An activity is one use of a script in a course. Each student who opens it from Moodle gets their own files.</p>
+    <p class="lede muted">An activity is one use of a script or file set in a course. Each student who opens it from Moodle gets their own files.</p>
   </div>
-  {% if scripts %}
+  {% if scripts or file_sets %}
   <div class="page-actions">
     <a class="button secondary" href="{% url 'script_new' %}">Upload a script</a>
+    <a class="button secondary" href="{% url 'file_set_new' %}">Upload a file set</a>
     <a class="button" href="{% url 'activity_new' %}">New activity</a>
   </div>
   {% endif %}
 </div>
 
-{% if not scripts %}
+{% if not scripts and not file_sets %}
 <div class="card getting-started">
   <h2>Get started in three steps</h2>
   <ol class="steps steps-compact">
@@ -39,15 +40,18 @@
   <h3 class="starters-head">Or try it now with a ready-made script</h3>
   <p class="muted">A regression exercise where every student gets their own data and you get the answer key. One click adds it to your account so you can preview it, then copy or change it.</p>
   {% include "tool/_starters.html" %}
+  <h3 class="starters-head">Already have your datasets?</h3>
+  <p class="muted">Upload them as a zip with a folder per variant, answer keys in each folder's <code>key/</code>. Each student gets the next variant in turn.</p>
+  <p><a class="button secondary" href="{% url 'file_set_new' %}">Upload a file set</a></p>
 </div>
 {% else %}
   {% if activities %}
   <div class="table-wrap"><table>
-    <tr><th>Activity</th><th>Script</th><th class="num">Students</th><th>Created</th></tr>
+    <tr><th>Activity</th><th>Uses</th><th class="num">Students</th><th>Created</th></tr>
     {% for a in activities %}
     <tr>
       <td><a class="strong" href="{% url 'activity_detail' a.pk %}">{{ a.title }}</a></td>
-      <td>{{ a.script.name }}</td>
+      <td>{{ a.source.name }}{% if a.uses_file_set %} <span class="badge">file set</span>{% endif %}</td>
       <td class="num">{{ a.generations.count }}</td>
       <td class="muted">{{ a.created_at|date:"j M Y" }}</td>
     </tr>
@@ -56,11 +60,12 @@
   {% else %}
   <div class="empty">
     <h3>No activities yet</h3>
-    <p>Create an activity from one of your scripts, preview it, then add it to a Moodle course.</p>
+    <p>Create an activity from one of your scripts or file sets, preview it, then add it to a Moodle course.</p>
     <a class="button" href="{% url 'activity_new' %}">New activity</a>
   </div>
   {% endif %}
 
+  {% if scripts %}
   <h2 class="section-head">Your scripts</h2>
   <div class="table-wrap"><table>
     <tr><th>Script</th><th>Language</th><th class="num">Activities</th><th>Uploaded</th></tr>
@@ -73,5 +78,21 @@
     </tr>
     {% endfor %}
   </table></div>
+  {% endif %}
+
+  {% if file_sets %}
+  <h2 class="section-head">Your file sets</h2>
+  <div class="table-wrap"><table>
+    <tr><th>File set</th><th class="num">Variants</th><th class="num">Activities</th><th>Uploaded</th></tr>
+    {% for fs in file_sets %}
+    <tr>
+      <td><a class="strong" href="{% url 'file_set_detail' fs.pk %}">{{ fs.name }}</a></td>
+      <td class="num">{{ fs.variants.count }}</td>
+      <td class="num">{{ fs.activities.count }}</td>
+      <td class="muted">{{ fs.created_at|date:"j M Y" }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
 {% endif %}
 {% endblock %}

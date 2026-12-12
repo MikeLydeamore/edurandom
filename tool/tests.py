@@ -507,3 +507,143 @@ class BundleTests(TestCase):
             resp = self.client.get(reverse("activity_bundle", args=[self.activity.pk]))
         self.assertEqual(resp["Location"], "https://bucket.example/b.zip?sig=1")
         self.assertTrue(url.call_args.args[0].startswith(f"bundles/{self.activity.pk}/"))
+
+
+def make_zip(entries):
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in entries.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="edurandom-test-media-"))
+class FileSetTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        self.user = get_user_model().objects.create_user("ed", "ed@example.com", "pw-123456!")
+        self.client.force_login(self.user)
+
+    def upload(self, entries, name="Week 4 sets"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        data = entries if isinstance(entries, bytes) else make_zip(entries)
+        return self.client.post(
+            reverse("file_set_new"), {"name": name, "archive": SimpleUploadedFile("sets.zip", data)}
+        )
+
+    def good_zip(self):
+        return {
+            # Zipping the folder itself adds a wrapper folder; that's fine.
+            "sets/variant-10/data.csv": "x\n10\n",
+            "sets/variant-2/data.csv": "x\n2\n",
+            "sets/variant-2/README.md": "# Variant two",
+            "sets/variant-2/key/answers.csv": "slope\n2.5\n",
+            "sets/variant-1/data.csv": "x\n1\n",
+            "sets/variant-1/key/answers.csv": "slope\n1.5\n",
+            "sets/variant-10/key/answers.csv": "slope\n10.5\n",
+            "__MACOSX/sets/._data.csv": "junk",
+            "sets/.DS_Store": "junk",
+        }
+
+    def test_upload_stores_variants_in_natural_order(self):
+        from .models import FileSet
+
+        resp = self.upload(self.good_zip())
+        fs = FileSet.objects.get()
+        self.assertRedirects(resp, reverse("file_set_detail", args=[fs.pk]))
+        self.assertEqual([v.name for v in fs.variants.all()], ["variant-1", "variant-2", "variant-10"])
+        v2 = fs.variants.get(name="variant-2")
+        self.assertEqual([(f.path, f.is_key) for f in v2.files.all()],
+                         [("README.md", False), ("data.csv", False), ("key/answers.csv", True)])
+        self.assertEqual(v2.files.get(path="data.csv").file.open("rb").read(), b"x\n2\n")
+        self.assertContains(self.client.get(reverse("file_set_detail", args=[fs.pk])), "variant-10")
+
+    def test_bad_zips_are_rejected(self):
+        from .models import FileSet
+
+        cases = {
+            b"not a zip": "zip file we can read",
+            make_zip({"variant-1/../../etc/passwd": "x"}): "outside its folders",
+            make_zip({"/abs/data.csv": "x", "variant-1/data.csv": "x"}): "outside its folders",
+            make_zip({"data.csv": "x", "variant-1/data.csv": "x"}): "Put every file inside a variant folder",
+            make_zip({"variant-1/key/answers.csv": "x"}): "only has answer-key files",
+            make_zip({f"variant-1/f{i}.csv": "x" for i in range(21)}): "at most 20",
+        }
+        for data, message in cases.items():
+            self.assertContains(self.upload(data), message, msg_prefix=message)
+        with override_settings(EDURANDOM_MAX_FILESET_BYTES=10):
+            self.assertContains(self.upload({"variant-1/data.csv": "x" * 11}), "more than 0 MB")
+        with override_settings(EDURANDOM_MAX_FILESET_ZIP_BYTES=10):
+            self.assertContains(self.upload({"variant-1/data.csv": "x"}), "at most 0 MB")
+        self.assertFalse(FileSet.objects.exists())
+
+    def test_students_get_variants_round_robin_and_keep_them(self):
+        from .models import FileSet, PREVIEW_ISSUER
+
+        self.upload(self.good_zip())
+        fs = FileSet.objects.get()
+        resp = self.client.post(reverse("activity_new"), {"title": "Week 4", "file_set": fs.pk})
+        activity = Activity.objects.get(title="Week 4")
+        self.assertRedirects(resp, reverse("activity_detail", args=[activity.pk]))
+        self.assertIsNone(activity.script)
+
+        # Previews never take a variant from the rotation.
+        Generation.objects.create(activity=activity, issuer=PREVIEW_ISSUER, subject="1", seed=1, student_key="p")
+
+        def open_as(subject):
+            gen, _ = Generation.objects.get_or_create(
+                activity=activity, issuer="http://moodle", subject=subject,
+                defaults={"seed": 1, "student_key": f"k{subject}"},
+            )
+            return run_generation(gen)
+
+        got = [open_as(s) for s in ("a", "b", "c", "d")]
+        self.assertTrue(all(g.status == Generation.READY for g in got))
+        self.assertEqual([g.variant.name for g in got], ["variant-1", "variant-2", "variant-10", "variant-1"])
+        b = got[1]
+        self.assertEqual(sorted(f.path for f in b.student_files()), ["README.md", "data.csv"])
+        self.assertEqual(b.readme().file.open("rb").read(), b"# Variant two")
+        # Opening again keeps the same variant, and shares the stored file.
+        again = open_as("b")
+        self.assertEqual(again.variant.name, "variant-2")
+        self.assertEqual(again.files.get(path="data.csv").file.name,
+                         fs.variants.get(name="variant-2").files.get(path="data.csv").file.name)
+
+        rows = list(csv.DictReader(io.StringIO(self.client.get(reverse("activity_keys", args=[activity.pk])).content.decode())))
+        self.assertEqual([(r["moodle_user_id"], r["variant"], r["slope"]) for r in rows],
+                         [("a", "variant-1", "1.5"), ("b", "variant-2", "2.5"), ("c", "variant-10", "10.5"), ("d", "variant-1", "1.5")])
+
+        page = self.client.get(reverse("activity_detail", args=[activity.pk]))
+        self.assertContains(page, "What students get")
+        self.assertNotContains(page, "Run preview")
+
+        import zipfile
+        resp = self.client.get(reverse("activity_bundle", args=[activity.pk]))
+        zf = zipfile.ZipFile(io.BytesIO(b"".join(resp.streaming_content)))
+        self.assertEqual(zf.read("user-b/data.csv"), b"x\n2\n")
+        self.assertIn("variant", zf.read("students.csv").decode().splitlines()[0])
+
+    def test_activity_needs_exactly_one_source(self):
+        from .models import FileSet, Script
+
+        self.upload(self.good_zip())
+        fs = FileSet.objects.get()
+        script = Script.objects.create(name="s", owner=self.user, source="x.R")
+        for data in ({"title": "t"}, {"title": "t", "file_set": fs.pk, "script": script.pk}):
+            self.assertContains(self.client.post(reverse("activity_new"), data), "Choose either a script or a file set")
+
+    def test_files_are_private_to_the_owner(self):
+        from django.contrib.auth import get_user_model
+
+        from .models import FileSet, VariantFile
+
+        self.upload(self.good_zip())
+        vf = VariantFile.objects.first()
+        self.assertEqual(self.client.get(reverse("variant_file", args=[vf.pk])).status_code, 200)
+        self.client.force_login(get_user_model().objects.create_user("o", "o@example.com", "pw-123456!"))
+        self.assertEqual(self.client.get(reverse("variant_file", args=[vf.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("file_set_detail", args=[FileSet.objects.get().pk])).status_code, 404)

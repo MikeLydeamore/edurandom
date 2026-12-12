@@ -92,7 +92,7 @@ def launch(request):
             "tool/deep_link.html",
             {
                 "launch_id": message_launch.get_launch_id(),
-                "activities": Activity.objects.select_related("script").order_by("-created_at"),
+                "activities": Activity.objects.select_related("script", "file_set").order_by("-created_at"),
             },
         )
 
@@ -101,7 +101,7 @@ def launch(request):
 
     activity_id = (data.get(CUSTOM_CLAIM) or {}).get("activity", "")
     try:
-        activity = Activity.objects.select_related("script").get(pk=activity_id)
+        activity = Activity.objects.select_related("script", "file_set").get(pk=activity_id)
     except (Activity.DoesNotExist, ValidationError, ValueError):
         return _error(
             request,

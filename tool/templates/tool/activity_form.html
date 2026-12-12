@@ -5,14 +5,15 @@
 <div class="page-head">
   <div>
     <h1>New activity</h1>
-    <p class="lede muted">An activity is one use of a script in a course: the name students see, the script, and its settings.</p>
+    <p class="lede muted">An activity is one use of a script or file set in a course: the name students see, what they get, and its settings.</p>
   </div>
 </div>
-{% if not form.fields.script.queryset.exists %}
+{% if not has_sources %}
 <div class="empty">
-  <h3>Upload a script first</h3>
-  <p>An activity runs one of your scripts. You don't have any yet.</p>
+  <h3>Upload a script or a file set first</h3>
+  <p>An activity runs one of your scripts or hands out one of your file sets. You don't have any yet.</p>
   <a class="button" href="{% url 'script_new' %}">Upload a script</a>
+  <a class="button secondary" href="{% url 'file_set_new' %}">Upload a file set</a>
 </div>
 {% else %}
 <div class="form-layout">
@@ -25,8 +26,9 @@
     <h2>Good to know</h2>
     <ul class="ticks">
       <li>Each activity has its own secret, so the same student gets different data in two activities that use the same script.</li>
-      <li>Parameters reach your script as <code>params</code>. Use them to change things like the number of rows without editing the script.</li>
+      <li>Parameters reach your script as <code>params</code>. Use them to change things like the number of rows without editing the script. File sets ignore them.</li>
       <li>After you create it, you can preview the data for a few test seeds.</li>
+      <li>With a file set, each activity hands out variants from the first one again, so two activities can give the same student different variants.</li>
     </ul>
   </aside>
 </div>

@@ -6,16 +6,19 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.files import File
+from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .bundles import bundle_response
-from .forms import ActivityForm, PackagesForm, PreviewForm, ScriptForm
+from .filesets import save_file_set
+from .forms import ActivityForm, FileSetForm, PackagesForm, PreviewForm, ScriptForm
 from .keys import answer_keys_csv, class_rows, file_link
-from .models import PREVIEW_ISSUER, Activity, Generation, Script
+from .models import PREVIEW_ISSUER, Activity, FileSet, Generation, Script, VariantFile
 from .packages import ensure_script_packages
 from .runner import run_generation
+from .views import serve_stored
 
 PREVIEW_LINES = 12
 
@@ -41,7 +44,10 @@ def dashboard(request):
         "tool/dashboard.html",
         {
             "scripts": Script.objects.filter(owner=request.user).order_by("-created_at"),
-            "activities": Activity.objects.filter(owner=request.user).select_related("script").order_by("-created_at"),
+            "file_sets": FileSet.objects.filter(owner=request.user).order_by("-created_at"),
+            "activities": Activity.objects.filter(owner=request.user)
+            .select_related("script", "file_set")
+            .order_by("-created_at"),
             "starters": STARTERS,
         },
     )
@@ -116,13 +122,70 @@ def script_detail(request, pk):
 
 
 @login_required
+def file_set_new(request):
+    form = FileSetForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            file_set = save_file_set(
+                request.user, form.cleaned_data["name"], form.cleaned_data["description"], form.zip, form.variants
+            )
+        except ValidationError as exc:
+            form.add_error("archive", exc)
+        else:
+            count = len(form.variants)
+            messages.success(request, f"Uploaded {file_set.name} with {count} variant{'s' if count != 1 else ''}. Now create an activity to use it.")
+            return redirect("file_set_detail", pk=file_set.pk)
+    return render(
+        request,
+        "tool/file_set_form.html",
+        {
+            "form": form,
+            "max_zip_mb": settings.EDURANDOM_MAX_FILESET_ZIP_BYTES // (1024 * 1024),
+            "max_variant_files": settings.EDURANDOM_MAX_OUTPUT_FILES,
+        },
+    )
+
+
+def _variant_rows(file_set, activity=None):
+    """Each variant with its files, and how many students have it."""
+    rows = []
+    for variant in file_set.variants.prefetch_related("files"):
+        students = variant.generations.exclude(issuer=PREVIEW_ISSUER)
+        if activity is not None:
+            students = students.filter(activity=activity)
+        rows.append({"variant": variant, "files": variant.files.all(), "students": students.count()})
+    return rows
+
+
+@login_required
+def file_set_detail(request, pk):
+    file_set = get_object_or_404(FileSet, pk=pk, owner=request.user)
+    return render(
+        request,
+        "tool/file_set_detail.html",
+        {
+            "file_set": file_set,
+            "variant_rows": _variant_rows(file_set),
+            "activities": file_set.activities.order_by("-created_at"),
+        },
+    )
+
+
+@login_required
+def variant_file(request, pk):
+    vf = get_object_or_404(VariantFile, pk=pk, variant__file_set__owner=request.user)
+    return serve_stored(vf.file, vf.path)
+
+
+@login_required
 def activity_new(request):
     initial = {}
-    if request.GET.get("script"):
-        initial["script"] = request.GET["script"]
-        script = Script.objects.filter(pk=request.GET["script"], owner=request.user).first()
-        if script:
-            initial["title"] = script.name
+    for field, model in (("script", Script), ("file_set", FileSet)):
+        if request.GET.get(field, "").isdigit():
+            source = model.objects.filter(pk=request.GET[field], owner=request.user).first()
+            if source:
+                initial[field] = source.pk
+                initial["title"] = source.name
     form = ActivityForm(request.POST or None, user=request.user, initial=initial)
     if request.method == "POST" and form.is_valid():
         activity = form.save(commit=False)
@@ -130,7 +193,10 @@ def activity_new(request):
         activity.save()
         messages.success(request, "Activity created. Preview a student's data below.")
         return redirect("activity_detail", pk=activity.pk)
-    return render(request, "tool/activity_form.html", {"form": form})
+    has_sources = (
+        Script.objects.filter(owner=request.user).exists() or FileSet.objects.filter(owner=request.user).exists()
+    )
+    return render(request, "tool/activity_form.html", {"form": form, "has_sources": has_sources})
 
 
 def _preview_files(generation):
@@ -150,10 +216,12 @@ def _preview_files(generation):
 
 @login_required
 def activity_detail(request, pk):
-    activity = get_object_or_404(Activity.objects.select_related("script"), pk=pk, owner=request.user)
+    activity = get_object_or_404(Activity.objects.select_related("script", "file_set"), pk=pk, owner=request.user)
     preview = None
     preview_form = PreviewForm(request.POST or None)
-    if request.method == "POST" and preview_form.is_valid():
+    if activity.uses_file_set:
+        preview_form = None
+    elif request.method == "POST" and preview_form.is_valid():
         seed = preview_form.cleaned_data["seed"]
         generation, _ = Generation.objects.update_or_create(
             activity=activity,
@@ -171,6 +239,7 @@ def activity_detail(request, pk):
             "preview": preview,
             "preview_files": _preview_files(preview) if preview and preview.status == Generation.READY else [],
             "rows": class_rows(activity),
+            "variant_rows": _variant_rows(activity.file_set, activity) if activity.uses_file_set else [],
         },
     )
 

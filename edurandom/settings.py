@@ -261,6 +261,17 @@ EDURANDOM_RUN_TIMEOUT_SECONDS = int(os.environ.get("EDURANDOM_RUN_TIMEOUT_SECOND
 EDURANDOM_MAX_OUTPUT_FILES = int(os.environ.get("EDURANDOM_MAX_OUTPUT_FILES", "20"))
 EDURANDOM_MAX_OUTPUT_BYTES = int(os.environ.get("EDURANDOM_MAX_OUTPUT_BYTES", str(50 * 1024 * 1024)))
 
+# File sets: a zip of ready-made files, one folder per variant. Vercel refuses
+# request bodies over 4.5 MB, so uploads there are capped at 4 MB of zip
+# (CSV compresses well, so that's usually 15 MB or more of data). Each
+# variant has the same limits as one script run's output.
+EDURANDOM_MAX_FILESET_ZIP_BYTES = int(
+    os.environ.get("EDURANDOM_MAX_FILESET_ZIP_BYTES", str((4 if os.environ.get("VERCEL") else 100) * 1024 * 1024))
+)
+EDURANDOM_MAX_FILESET_BYTES = int(os.environ.get("EDURANDOM_MAX_FILESET_BYTES", str(200 * 1024 * 1024)))
+EDURANDOM_MAX_FILESET_FILES = int(os.environ.get("EDURANDOM_MAX_FILESET_FILES", "2000"))
+EDURANDOM_MAX_FILESET_VARIANTS = int(os.environ.get("EDURANDOM_MAX_FILESET_VARIANTS", "500"))
+
 # How long the signed links on a student's page stay valid.
 EDURANDOM_LINK_MAX_AGE_SECONDS = int(os.environ.get("EDURANDOM_LINK_MAX_AGE_SECONDS", str(8 * 3600)))
 

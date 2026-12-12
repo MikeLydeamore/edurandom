@@ -1,0 +1,27 @@
+{% extends "tool/educator_base.html" %}
+{% block title %}{{ file_set.name }} · edurandom{% endblock %}
+{% block page %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a> / <span>File sets</span> / <span>{{ file_set.name }}</span></nav>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">File set</p>
+    <h1>{{ file_set.name }}</h1>
+    <p class="meta"><span class="badge">{{ variant_rows|length }} variant{{ variant_rows|length|pluralize }}</span> <span class="muted">Uploaded {{ file_set.created_at|date:"j M Y" }}</span></p>
+    {% if file_set.description %}<p class="lede">{{ file_set.description }}</p>{% endif %}
+  </div>
+  <div class="page-actions">
+    <a class="button" href="{% url 'activity_new' %}?file_set={{ file_set.pk }}">Create an activity</a>
+  </div>
+</div>
+
+<h2 class="section-head">Activities using it</h2>
+{% if activities %}
+<ul class="link-list">{% for a in activities %}<li><a class="strong" href="{% url 'activity_detail' a.pk %}">{{ a.title }}</a> <span class="muted">{{ a.generations.count }} student{{ a.generations.count|pluralize }}</span></li>{% endfor %}</ul>
+{% else %}
+<p class="muted">None yet. Create an activity, then add it to Moodle. Each student who opens it gets the next variant.</p>
+{% endif %}
+
+<h2 class="section-head">Variants</h2>
+<p class="muted">Students get these in order, then it starts again from the first. Each student keeps the variant they were given.</p>
+{% include "tool/_variants.html" with variant_rows=variant_rows %}
+{% endblock %}

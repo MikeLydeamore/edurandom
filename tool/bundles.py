@@ -58,12 +58,18 @@ def write_bundle(activity, out):
     gens = [g for g in student_generations(activity) if g.status == Generation.READY]
     index = io.StringIO()
     writer = csv.writer(index)
-    writer.writerow(["folder", "name", "moodle_user_id", "student_key", "seed"])
+    with_variant = bool(activity.file_set_id)
+    writer.writerow(
+        ["folder", "name", "moodle_user_id", "student_key", "seed"] + (["variant"] if with_variant else [])
+    )
     used = set()
     jobs = []  # (zip path, GeneratedFile)
     for gen in gens:
         folder = _folder_name(gen, used)
-        writer.writerow([folder, gen.student_name, gen.subject, gen.student_key, gen.seed])
+        writer.writerow(
+            [folder, gen.student_name, gen.subject, gen.student_key, gen.seed]
+            + ([gen.variant.name if gen.variant else ""] if with_variant else [])
+        )
         for f in gen.files.all():
             jobs.append((posixpath.join(folder, f.path), f))
 

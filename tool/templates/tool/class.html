@@ -2,20 +2,20 @@
 {% block title %}{{ activity.title }}: class{% endblock %}
 {% block content %}
 <h1>{{ activity.title }}</h1>
-<p class="muted">Script: {{ activity.script.name }}. Parameters: <code>{{ activity.params_json }}</code>.
+<p class="muted">{% if activity.uses_file_set %}File set: {{ activity.file_set.name }}; each student gets the next variant in turn.{% else %}Script: {{ activity.script.name }}. Parameters: <code>{{ activity.params_json }}</code>.{% endif %}
   Names appear if your Moodle shares them with edurandom; otherwise students are listed by their Moodle user id and pseudonymous key.</p>
 <p><a class="button" href="{% url 'class_keys' token %}">Download all answer keys (CSV)</a>
   <a class="button secondary" href="{% url 'class_bundle' token %}">Download all datasets (zip)</a></p>
 <p class="muted">The zip has a folder per student with their files and answer key, and <code>students.csv</code> saying which folder belongs to whom.</p>
 <div class="table-wrap">
 <table>
-  <tr><th>Name</th><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
+  <tr><th>Name</th><th>Moodle user id</th><th>Student key</th><th>{% if activity.uses_file_set %}Variant{% else %}Seed{% endif %}</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
   {% for row in rows %}
   <tr>
     <td>{{ row.generation.student_name|default:"—" }}</td>
     <td>{{ row.generation.subject }}</td>
     <td><code>{{ row.generation.student_key }}</code></td>
-    <td>{{ row.generation.seed }}</td>
+    <td>{% if activity.uses_file_set %}{{ row.generation.variant.name }}{% else %}{{ row.generation.seed }}{% endif %}</td>
     <td><span class="badge badge-{{ row.generation.status }}">{{ row.generation.status }}</span></td>
     <td>{% for f in row.files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
     <td>{% for f in row.key_files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>

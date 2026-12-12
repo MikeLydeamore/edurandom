@@ -22,6 +22,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import sandbox
+from .filesets import hand_out_variant
 from .models import Generation, GeneratedFile, SandboxRun
 from .rliteral import to_r
 
@@ -136,8 +137,11 @@ def _run_in_sandbox(generation: Generation, language: str, script_path: Path, pa
 
 
 def run_generation(generation: Generation) -> Generation:
-    """Run the activity's script for this student and store the files."""
+    """Run the activity's script for this student and store the files (or,
+    for a file-set activity, hand them their variant)."""
     activity = generation.activity
+    if activity.file_set_id:
+        return hand_out_variant(generation)
     script = activity.script
     Generation.objects.filter(pk=generation.pk).update(status=Generation.RUNNING)
 

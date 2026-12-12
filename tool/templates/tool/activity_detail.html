@@ -7,9 +7,14 @@
     <p class="eyebrow">Activity</p>
     <h1>{{ activity.title }}</h1>
     <p class="meta">
+      {% if activity.uses_file_set %}
+      <span>File set <a href="{% url 'file_set_detail' activity.file_set.pk %}">{{ activity.file_set.name }}</a></span>
+      <span class="badge">{{ variant_rows|length }} variant{{ variant_rows|length|pluralize }}</span>
+      {% else %}
       <span>Script <a href="{% url 'script_detail' activity.script.pk %}">{{ activity.script.name }}</a></span>
       <span class="badge">{{ activity.script.get_language_display }}</span>
       <span>Parameters <code>{{ activity.params_json }}</code></span>
+      {% endif %}
     </p>
   </div>
   {% if rows %}
@@ -21,6 +26,13 @@
 </div>
 
 <div class="form-layout">
+  {% if activity.uses_file_set %}
+  <section class="card">
+    <h2>What students get</h2>
+    <p class="muted">Each student who opens the activity gets the next of the {{ variant_rows|length }} variant{{ variant_rows|length|pluralize }} below and keeps it. After the last one it starts again from the first.</p>
+    {% include "tool/_variants.html" with variant_rows=variant_rows %}
+  </section>
+  {% else %}
   <section class="card">
     <h2>Preview a student's data</h2>
     <p class="muted">Runs the script with a test seed, exactly as it will run for a student. Try a few seeds to check the data varies the way you want.</p>
@@ -34,6 +46,7 @@
     </form>
     {{ preview_form.seed.errors }}
   </section>
+  {% endif %}
   <aside class="aside">
     <h2>Add it to Moodle</h2>
     <ol class="numbered">
@@ -73,13 +86,13 @@
 <h2 class="section-head">Students</h2>
 {% if rows %}
 <div class="table-wrap"><table>
-  <tr><th>Name</th><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
+  <tr><th>Name</th><th>Moodle user id</th><th>Student key</th><th>{% if activity.uses_file_set %}Variant{% else %}Seed{% endif %}</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
   {% for row in rows %}
   <tr>
     <td>{{ row.generation.student_name|default:"—" }}</td>
     <td>{{ row.generation.subject }}</td>
     <td><code>{{ row.generation.student_key }}</code></td>
-    <td class="mono">{{ row.generation.seed }}</td>
+    <td class="mono">{% if activity.uses_file_set %}{{ row.generation.variant.name }}{% else %}{{ row.generation.seed }}{% endif %}</td>
     <td><span class="badge badge-{{ row.generation.status }}">{{ row.generation.status }}</span></td>
     <td>{% for f in row.files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
     <td>{% for f in row.key_files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>

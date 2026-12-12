@@ -1,0 +1,38 @@
+{% extends "tool/educator_base.html" %}
+{% block title %}Upload a file set · edurandom{% endblock %}
+{% block page %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a> / <span>Upload a file set</span></nav>
+<div class="page-head">
+  <div>
+    <h1>Upload a file set</h1>
+    <p class="lede muted">Already have your datasets? Upload them as one zip with a folder per variant. Each student gets the next variant in turn and keeps it.</p>
+  </div>
+</div>
+<div class="form-layout">
+  <form method="post" enctype="multipart/form-data" class="card form-card">
+    {% csrf_token %}
+    {% include "tool/_fields.html" with form=form %}
+    <div class="form-actions"><button type="submit">Upload file set</button><a class="button secondary" href="{% url 'dashboard' %}">Cancel</a></div>
+  </form>
+  <aside class="aside">
+    <h2>How to lay out the zip</h2>
+<pre><code>variant-01/
+  data.csv
+  README.md
+  key/answers.csv
+variant-02/
+  data.csv
+  key/answers.csv
+...</code></pre>
+    <ul class="ticks">
+      <li>Every file in a variant's folder goes to the student who gets it.</li>
+      <li>Files in a <code>key/</code> folder are answer keys only you see. A <code>key/*.csv</code> joins the class answer-key CSV.</li>
+      <li>An optional <code>README.md</code> is shown as instructions on the student's page.</li>
+      <li>Folders are handed out in order (variant-2 before variant-10), then it starts again from the first.</li>
+      <li>Up to {{ max_zip_mb }} MB of zip, and {{ max_variant_files }} files per variant.</li>
+    </ul>
+    <h2>Want every student to have different data?</h2>
+    <p>A <a href="{% url 'script_new' %}">script</a> makes a fresh dataset for each student, with no limit on variants.</p>
+  </aside>
+</div>
+{% endblock %}

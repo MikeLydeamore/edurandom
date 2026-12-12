@@ -14,7 +14,12 @@ def file_link(f: GeneratedFile):
 
 
 def student_generations(activity):
-    return activity.generations.exclude(issuer=PREVIEW_ISSUER).prefetch_related("files").order_by("created_at")
+    return (
+        activity.generations.exclude(issuer=PREVIEW_ISSUER)
+        .select_related("variant")
+        .prefetch_related("files")
+        .order_by("created_at")
+    )
 
 
 def class_rows(activity):
@@ -30,8 +35,11 @@ def class_rows(activity):
 
 def answer_keys_csv(activity) -> str:
     """One row per student per row of each key/*.csv file, with the student's
-    Moodle user id, name (if Moodle shared it), key and seed in front."""
+    Moodle user id, name (if Moodle shared it), key and seed (and variant, for
+    file sets) in front."""
     fixed = ["moodle_user_id", "name", "student_key", "seed", "key_file"]
+    if activity.file_set_id:
+        fixed.insert(4, "variant")
     rows, extra = [], []
     for gen in student_generations(activity):
         for f in gen.key_files():
@@ -45,7 +53,7 @@ def answer_keys_csv(activity) -> str:
                             extra.append(col)
                     rows.append(
                         {"moodle_user_id": gen.subject, "name": gen.student_name, "student_key": gen.student_key, "seed": gen.seed,
-                         "key_file": f.path, **{k: v for k, v in record.items() if k not in fixed}}
+                         "variant": gen.variant.name if gen.variant else "", "key_file": f.path, **{k: v for k, v in record.items() if k not in fixed}}
                     )
     out = io.StringIO()
     writer = csv.DictWriter(out, fieldnames=fixed + extra, extrasaction="ignore")

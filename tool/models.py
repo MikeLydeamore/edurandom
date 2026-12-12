@@ -17,6 +17,11 @@ def generated_upload_path(instance, filename):
     return f"{settings.UPLOAD_PREFIX}generated/{gen.activity_id}/{gen.seed}/{instance.path}"
 
 
+def variant_upload_path(instance, filename):
+    variant = instance.variant
+    return f"{settings.UPLOAD_PREFIX}filesets/{variant.file_set_id}/{variant.pk}/{instance.path}"
+
+
 def new_secret():
     return secrets.token_hex(32)
 
@@ -58,6 +63,57 @@ class Script(models.Model):
         return [p for p in self.packages.replace(",", " ").split() if p]
 
 
+class FileSet(models.Model):
+    """Ready-made files instead of a script: one folder of files per variant.
+
+    Each student who opens an activity gets the next variant in turn and keeps
+    it. Files under a variant's key/ folder are only shown to instructors.
+    """
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="file_sets"
+    )
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+
+class Variant(models.Model):
+    file_set = models.ForeignKey(FileSet, on_delete=models.CASCADE, related_name="variants")
+    name = models.CharField(max_length=100, help_text="The folder name in the uploaded zip, e.g. variant-01.")
+    position = models.PositiveIntegerField(help_text="Students get variants in this order, then it starts again.")
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [models.UniqueConstraint(fields=["file_set", "position"], name="one_variant_per_position")]
+
+    def __str__(self):
+        return self.name
+
+    def student_files(self):
+        return [f for f in self.files.all() if not f.is_key]
+
+    def key_files(self):
+        return [f for f in self.files.all() if f.is_key]
+
+
+class VariantFile(models.Model):
+    variant = models.ForeignKey(Variant, on_delete=models.CASCADE, related_name="files")
+    path = models.CharField(max_length=255, help_text="Path inside the variant folder, e.g. data.csv or key/answers.csv")
+    file = models.FileField(upload_to=variant_upload_path, max_length=500)
+    size = models.BigIntegerField(default=0)
+    is_key = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["path"]
+
+    def __str__(self):
+        return self.path
+
+
 class Activity(models.Model):
     """One use of a script in a course, e.g. "Dataset for Assignment 2".
 
@@ -71,16 +127,36 @@ class Activity(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="activities"
     )
     title = models.CharField(max_length=200)
-    script = models.ForeignKey(Script, on_delete=models.PROTECT, related_name="activities")
+    # An activity uses either a script or a file set, never both.
+    script = models.ForeignKey(Script, null=True, blank=True, on_delete=models.PROTECT, related_name="activities")
+    file_set = models.ForeignKey(
+        FileSet, null=True, blank=True, on_delete=models.PROTECT, related_name="activities"
+    )
     params = models.JSONField(default=dict, blank=True, help_text='Passed to generate() as params, e.g. {"n": 100}.')
     secret = models.CharField(max_length=64, default=new_secret, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name_plural = "activities"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(script__isnull=False, file_set__isnull=True)
+                | models.Q(script__isnull=True, file_set__isnull=False),
+                name="activity_uses_script_or_file_set",
+            ),
+        ]
 
     def __str__(self):
         return self.title
+
+    @property
+    def source(self):
+        """The script or file set this activity hands out."""
+        return self.script or self.file_set
+
+    @property
+    def uses_file_set(self):
+        return self.file_set_id is not None
 
     def params_json(self):
         return json.dumps(self.params or {})
@@ -104,6 +180,8 @@ class Generation(models.Model):
     # shares names with the tool. Only teachers see it.
     student_name = models.CharField(max_length=255, blank=True)
     seed = models.BigIntegerField()
+    # For file-set activities: which variant this student was given.
+    variant = models.ForeignKey(Variant, null=True, blank=True, on_delete=models.SET_NULL, related_name="generations")
     student_key = models.CharField(max_length=32)
     status = models.CharField(max_length=10, choices=STATUSES, default=PENDING)
     log = models.TextField(blank=True)

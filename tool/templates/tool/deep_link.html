@@ -2,15 +2,15 @@
 {% block content %}
 <h1>Choose an edurandom activity</h1>
 {% if activities %}
-<p class="muted">Each student who opens the Moodle activity gets their own files from the script.</p>
+<p class="muted">Each student who opens the Moodle activity gets their own files, from a script or from a file set.</p>
 <div class="table-wrap">
 <table>
-  <tr><th>Activity</th><th>Script</th><th>Parameters</th><th></th></tr>
+  <tr><th>Activity</th><th>Uses</th><th>Parameters</th><th></th></tr>
   {% for a in activities %}
   <tr>
     <td>{{ a.title }}</td>
-    <td>{{ a.script.name }}</td>
-    <td><code>{{ a.params_json }}</code></td>
+    <td>{{ a.source.name }}{% if a.uses_file_set %} <span class="muted">(file set)</span>{% endif %}</td>
+    <td>{% if not a.uses_file_set %}<code>{{ a.params_json }}</code>{% endif %}</td>
     <td>
       <form method="post" action="{% url 'lti:deep_link_choose' %}">
         <input type="hidden" name="launch_id" value="{{ launch_id }}">
@@ -23,6 +23,6 @@
 </table>
 </div>
 {% else %}
-<div class="box"><p>You don't have any edurandom activities yet. <a href="{% url 'dashboard' %}" target="_blank" rel="noopener">Open edurandom in a new tab</a>, upload a script and create an activity, then come back and reload this page.</p></div>
+<div class="box"><p>You don't have any edurandom activities yet. <a href="{% url 'dashboard' %}" target="_blank" rel="noopener">Open edurandom in a new tab</a>, upload a script or a file set and create an activity, then come back and reload this page.</p></div>
 {% endif %}
 {% endblock %}

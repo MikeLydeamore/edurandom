@@ -43,6 +43,21 @@ The Python version takes the same arguments (`student` and `params` are dicts, `
 
 Complete examples: [R](examples/linear-regression/generate.R) and [Python](examples/linear-regression-python/generate.py).
 
+## Handing out ready-made files instead
+
+Already have a handful of datasets? Upload them as a **file set**: one zip with a folder per variant.
+
+```
+variant-01/data.csv
+variant-01/README.md         optional, shown as the student's instructions
+variant-01/key/answers.csv   answer key, teachers only
+variant-02/data.csv
+variant-02/key/answers.csv
+...
+```
+
+Each student who opens the activity gets the next variant in turn (variant-2 comes before variant-10) and keeps it; after the last variant it starts again from the first. Answer keys work as they do for scripts, and the answer-key CSV gets a `variant` column. Zipping the folder that holds the variant folders is fine too. Uploads on the live site are capped at 4 MB of zip, because Vercel refuses bigger requests; each variant can have up to 20 files. Moodle only tells edurandom a user id, so you can't yet choose which student gets which variant.
+
 ## Running it on your machine
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running) and `git`. You don't need Python or R installed: they run inside Docker.
@@ -142,6 +157,7 @@ Moodle ──(LTI launch: signed token with site + user id)──► edurandom (
 - **LTI**: [pylti1p3next](https://github.com/pymsglobal/pylti1p3next) handles login, launch validation, Dynamic Registration and Deep Linking. Code in `tool/lti.py`.
 - **Seeds**: `tool/seeds.py`. The seed comes from Moodle's internal user id (the LTI `sub` claim), not the student number, mixed with a secret per activity so students can't work out each other's data.
 - **Running scripts**: `tool/runner.py`, with small harnesses in `runner/r/` and `runner/python/`. Files are generated on first open and kept, so later opens are instant. On Vercel each run happens in a Vercel Sandbox (see below); locally it's a plain subprocess.
+- **File sets**: `tool/filesets.py` checks the uploaded zip (size, file count, no paths that leave the zip) and hands each student a variant. Students' files point at the variant's stored files, so nothing is copied.
 - **Educator pages**: `tool/educator.py` (dashboard, upload, preview, answer keys), with sign-in from [django-allauth](https://docs.allauth.org/).
 - **File storage**: locally, uploaded scripts and generated files go in `media/`. When the `EDURANDOM_S3_*` variables are set (see below) they go to a private S3-compatible bucket instead, and download links send the browser to a presigned link that expires after 5 minutes.
 - **Student pages**: `tool/views.py` and `tool/templates/tool/`. Students aren't logged in to edurandom; their page and downloads use signed links that expire after 8 hours (reopen from Moodle to get fresh ones).

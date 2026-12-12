@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Activity, GeneratedFile, Generation, Script
+from .models import Activity, FileSet, GeneratedFile, Generation, Script, Variant, VariantFile
 
 
 @admin.register(Script)
@@ -10,7 +10,7 @@ class ScriptAdmin(admin.ModelAdmin):
 
 @admin.register(Activity)
 class ActivityAdmin(admin.ModelAdmin):
-    list_display = ("title", "script", "params", "created_at")
+    list_display = ("title", "script", "file_set", "params", "created_at")
     readonly_fields = ("id",)
 
 
@@ -27,3 +27,29 @@ class GenerationAdmin(admin.ModelAdmin):
     list_filter = ("activity", "status")
     readonly_fields = ("activity", "issuer", "subject", "seed", "student_key", "status", "log", "duration_seconds")
     inlines = [GeneratedFileInline]
+
+
+class VariantInline(admin.TabularInline):
+    model = Variant
+    extra = 0
+    readonly_fields = ("name", "position")
+    can_delete = False
+
+
+@admin.register(FileSet)
+class FileSetAdmin(admin.ModelAdmin):
+    list_display = ("name", "owner", "created_at")
+    inlines = [VariantInline]
+
+
+class VariantFileInline(admin.TabularInline):
+    model = VariantFile
+    extra = 0
+    readonly_fields = ("path", "file", "size", "is_key")
+    can_delete = False
+
+
+@admin.register(Variant)
+class VariantAdmin(admin.ModelAdmin):
+    list_display = ("name", "file_set", "position")
+    inlines = [VariantFileInline]
