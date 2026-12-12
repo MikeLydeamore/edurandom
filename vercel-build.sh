@@ -15,12 +15,17 @@ if [ -z "$DATABASE_URL" ]; then
     exit 1
 fi
 
-# Preview builds (one per pull request) share the production database, so
-# only production deploys may change its tables. A preview of a PR that adds
-# a migration will error on pages that need the new tables until it's merged.
+# Only production builds may migrate the production database. A preview build
+# migrates only when Neon's preview branching has given it its own database
+# branch. We can tell because its PGHOST differs from the production host,
+# which EDURANDOM_PRODUCTION_DB_HOST records (set it for Production and Preview).
+# If that's unset, or the hosts match, previews never migrate.
 if [ "$VERCEL_ENV" != "production" ]; then
-    echo "Skipping migrations: this is a $VERCEL_ENV build, and only production builds migrate the shared database."
-    exit 0
+    if [ -z "$EDURANDOM_PRODUCTION_DB_HOST" ] || [ -z "$PGHOST" ] || [ "$PGHOST" = "$EDURANDOM_PRODUCTION_DB_HOST" ]; then
+        echo "Skipping migrations: this $VERCEL_ENV build may be using the production database."
+        exit 0
+    fi
+    echo "Preview build on its own Neon branch ($PGHOST): running migrations there."
 fi
 
 python manage.py migrate --noinput
