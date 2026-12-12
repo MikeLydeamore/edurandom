@@ -678,3 +678,14 @@ dl.args dd { margin: 0; color: var(--body); }
 .packages-card .packages-form { margin: 0.75rem 0; }
 .packages-card .packages-form input { width: 22rem; max-width: 100%; }
 .packages-card details pre { max-height: 20rem; overflow: auto; }
+
+/* "Preparing your dataset" spinner on the student page. */
+.preparing { display: flex; gap: 1rem; align-items: flex-start; }
+.preparing p { margin: 0.3rem 0 0; }
+.spinner {
+  flex: none; width: 1.5rem; height: 1.5rem; margin-top: 0.1rem;
+  border: 3px solid color-mix(in srgb, var(--muted) 30%, transparent); border-top-color: var(--accent); border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }

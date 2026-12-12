@@ -2,12 +2,14 @@ import csv
 import io
 import shutil
 import tempfile
+from datetime import timedelta
 from unittest import mock
 
 from django.core import signing
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import Activity, Generation
 from .runner import run_generation
@@ -100,6 +102,43 @@ class PageTests(TestCase):
 
     def test_instructor_page_shows_answer_key(self):
         self.assertContains(self.page(True), "answers.csv")
+
+    def test_pending_page_shows_spinner_and_run_link(self):
+        Generation.objects.filter(pk=self.gen.pk).update(status=Generation.PENDING)
+        resp = self.page(False)
+        self.assertContains(resp, "Preparing your dataset")
+        self.assertContains(resp, "/run/")
+
+    def test_run_endpoint_claims_pending_generation_once(self):
+        Generation.objects.filter(pk=self.gen.pk).update(status=Generation.PENDING)
+        token = signing.dumps({"g": self.gen.pk, "i": False}, salt="generation")
+        url = reverse("generation_run", args=[token])
+
+        def finish(gen):
+            Generation.objects.filter(pk=gen.pk).update(status=Generation.READY)
+            gen.status = Generation.READY
+            return gen
+
+        with mock.patch("tool.views.run_generation", side_effect=finish) as run:
+            self.assertEqual(self.client.post(url).json(), {"status": "ready"})
+            self.assertEqual(self.client.post(url).json(), {"status": "ready"})
+        self.assertEqual(run.call_count, 1)
+
+    def test_run_endpoint_leaves_a_fresh_running_generation_alone(self):
+        Generation.objects.filter(pk=self.gen.pk).update(status=Generation.RUNNING, updated_at=timezone.now())
+        token = signing.dumps({"g": self.gen.pk, "i": False}, salt="generation")
+        with mock.patch("tool.views.run_generation") as run:
+            resp = self.client.post(reverse("generation_run", args=[token]))
+        self.assertEqual(resp.json(), {"status": "running"})
+        run.assert_not_called()
+
+    def test_run_endpoint_takes_over_a_stale_run(self):
+        old = timezone.now() - timedelta(minutes=10)
+        Generation.objects.filter(pk=self.gen.pk).update(status=Generation.RUNNING, updated_at=old)
+        token = signing.dumps({"g": self.gen.pk, "i": False}, salt="generation")
+        with mock.patch("tool.views.run_generation", side_effect=lambda g: g) as run:
+            self.client.post(reverse("generation_run", args=[token]))
+        run.assert_called_once()
 
     def test_tampered_token_is_rejected(self):
         self.assertEqual(self.client.get(reverse("generation", args=["nope"])).status_code, 404)

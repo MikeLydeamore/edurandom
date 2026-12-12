@@ -22,6 +22,7 @@ urlpatterns = [
     path("activities/<uuid:pk>/datasets.zip", educator.activity_bundle, name="activity_bundle"),
     # Pages reached from an LTI launch (signed links, no sign-in)
     path("view/<str:token>/", views.generation_page, name="generation"),
+    path("view/<str:token>/run/", views.generation_run, name="generation_run"),
     path("class/<str:token>/", views.class_page, name="class"),
     path("class/<str:token>/answer-keys.csv", views.class_keys, name="class_keys"),
     path("class/<str:token>/datasets.zip", views.class_bundle, name="class_bundle"),

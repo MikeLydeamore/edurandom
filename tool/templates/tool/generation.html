@@ -1,5 +1,4 @@
 {% extends "tool/embedded.html" %}
-{% block head %}{% if generation.status == "pending" or generation.status == "running" %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block title %}{{ activity.title }}{% endblock %}
 {% block content %}
 <h1>{{ activity.title }}</h1>
@@ -29,6 +28,27 @@
     {% if is_instructor %}<p>Seed {{ generation.seed }}. Script output:</p><pre>{{ generation.log }}</pre>{% endif %}
   </div>
 {% else %}
-  <div class="box">Preparing your data&hellip; this page will refresh in a few seconds.</div>
+  <div class="box preparing" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <div>
+      <strong>Preparing your dataset&hellip;</strong>
+      <p class="muted">edurandom is making a dataset just for you. The first time can take up to half a minute. Keep this page open; it will show your files when they're ready.</p>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var url = "{% url 'generation_run' token %}";
+      function check() {
+        fetch(url, { method: "POST" })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d.status === "ready" || d.status === "failed") { window.location.reload(); }
+            else { setTimeout(check, 3000); }
+          })
+          .catch(function () { setTimeout(check, 3000); });
+      }
+      check();
+    })();
+  </script>
 {% endif %}
 {% endblock %}

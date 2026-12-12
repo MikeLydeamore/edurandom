@@ -116,10 +116,13 @@ def launch(request):
     if name and name != generation.student_name:
         Generation.objects.filter(pk=generation.pk).update(student_name=name)
         generation.student_name = name
-    if generation.status in (Generation.PENDING, Generation.FAILED):
-        # Generate on first open. Locally this runs inside the request; in
-        # production it will be a job on a separate machine and the page will
-        # poll until it's done.
+    if generation.status == Generation.FAILED:
+        # Try again on the next open, in case the teacher has fixed the script.
+        Generation.objects.filter(pk=generation.pk, status=Generation.FAILED).update(status=Generation.PENDING)
+        generation.status = Generation.PENDING
+    if generation.status == Generation.PENDING and activity.file_set_id:
+        # Handing out a ready-made file is instant, so do it now. Running a
+        # script takes a while: the page shows a spinner and starts the run.
         generation = run_generation(generation)
 
     token = signing.dumps({"g": generation.pk, "i": _is_instructor(message_launch)}, salt="generation")
