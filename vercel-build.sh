@@ -15,5 +15,13 @@ if [ -z "$DATABASE_URL" ]; then
     exit 1
 fi
 
+# Preview builds (one per pull request) share the production database, so
+# only production deploys may change its tables. A preview of a PR that adds
+# a migration will error on pages that need the new tables until it's merged.
+if [ "$VERCEL_ENV" != "production" ]; then
+    echo "Skipping migrations: this is a $VERCEL_ENV build, and only production builds migrate the shared database."
+    exit 0
+fi
+
 python manage.py migrate --noinput
 python manage.py createcachetable
