@@ -26,7 +26,35 @@ class Command(BaseCommand):
                 ok = fh.read() == body
             default_storage.delete(saved)
         except Exception as exc:
-            raise CommandError(f"File storage ({where}) is not working: {type(exc).__name__}: {exc}") from exc
+            raise CommandError(
+                f"File storage ({where}) is not working: {type(exc).__name__}: {exc}{self._s3_details(body)}"
+            ) from exc
         if not ok:
             raise CommandError(f"File storage ({where}) returned different bytes than were written.")
         self.stdout.write(f"File storage OK: {where}.")
+
+    def _s3_details(self, body):
+        """Say more than a bare 403, without printing any secret.
+
+        A HEAD request's error has no body, so try a plain PUT, whose error
+        names the problem (InvalidAccessKeyId, SignatureDoesNotMatch,
+        AccessDenied, NoSuchBucket). Also show the endpoint host and the
+        lengths of the keys: R2 access key ids are 32 characters and secrets 64.
+        """
+        if not settings.USE_S3:
+            return ""
+        opts = settings.STORAGES["default"]["OPTIONS"]
+        lines = [
+            f"endpoint: {opts['endpoint_url']}",
+            f"access key id: {len(opts['access_key'])} characters, secret: {len(opts['secret_key'])} characters",
+        ]
+        try:
+            client = default_storage.connection.meta.client
+            key = f"{settings.UPLOAD_PREFIX}healthcheck/put-{body.decode()}.txt"
+            client.put_object(Bucket=settings.S3_BUCKET, Key=key, Body=body)
+            client.delete_object(Bucket=settings.S3_BUCKET, Key=key)
+            lines.append("a plain PUT and DELETE worked")
+        except Exception as exc:
+            error = getattr(exc, "response", {}).get("Error", {})
+            lines.append(f"PUT failed: {error.get('Code', type(exc).__name__)}: {error.get('Message', exc)}")
+        return "\n  " + "\n  ".join(lines)
