@@ -433,3 +433,12 @@ class PackageDetectionTests(TestCase):
         self.assertEqual(detect("python", py), ["numpy", "scikit-learn"])
         self.assertEqual(invalid_names("r", ["ok.pkg", "bad;rm", "x"]), ["bad;rm"])
         self.assertEqual(invalid_names("python", ["scikit-learn", "a b", "'q'"]), ["a b", "'q'"])
+
+
+class LaunchNameTests(TestCase):
+    def test_name_from_launch_claims(self):
+        from .lti import _launch_name
+
+        self.assertEqual(_launch_name({"name": " Ada Lovelace "}), "Ada Lovelace")
+        self.assertEqual(_launch_name({"given_name": "Ada", "family_name": "Lovelace"}), "Ada Lovelace")
+        self.assertEqual(_launch_name({}), "")

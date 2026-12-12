@@ -100,6 +100,9 @@ class Generation(models.Model):
     # subject is Moodle's internal user id (the LTI "sub" claim).
     issuer = models.CharField(max_length=255)
     subject = models.CharField(max_length=255)
+    # The student's name as Moodle sent it at their latest launch, if Moodle
+    # shares names with the tool. Only teachers see it.
+    student_name = models.CharField(max_length=255, blank=True)
     seed = models.BigIntegerField()
     student_key = models.CharField(max_length=32)
     status = models.CharField(max_length=10, choices=STATUSES, default=PENDING)

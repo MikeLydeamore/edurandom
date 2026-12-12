@@ -72,9 +72,10 @@
 <h2 class="section-head">Students</h2>
 {% if rows %}
 <div class="table-wrap"><table>
-  <tr><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
+  <tr><th>Name</th><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
   {% for row in rows %}
   <tr>
+    <td>{{ row.generation.student_name|default:"—" }}</td>
     <td>{{ row.generation.subject }}</td>
     <td><code>{{ row.generation.student_key }}</code></td>
     <td class="mono">{{ row.generation.seed }}</td>

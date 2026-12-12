@@ -112,6 +112,10 @@ def launch(request):
 
     issuer, subject = data["iss"], data["sub"]
     generation = _get_or_create_generation(activity, issuer, subject)
+    name = _launch_name(data)
+    if name and name != generation.student_name:
+        Generation.objects.filter(pk=generation.pk).update(student_name=name)
+        generation.student_name = name
     if generation.status in (Generation.PENDING, Generation.FAILED):
         # Generate on first open. Locally this runs inside the request; in
         # production it will be a job on a separate machine and the page will
@@ -120,6 +124,12 @@ def launch(request):
 
     token = signing.dumps({"g": generation.pk, "i": _is_instructor(message_launch)}, salt="generation")
     return redirect("generation", token=token)
+
+
+def _launch_name(data) -> str:
+    """The launcher's name, if Moodle shares it ("Share launcher's name with tool")."""
+    name = data.get("name") or " ".join(p for p in (data.get("given_name"), data.get("family_name")) if p)
+    return (name or "").strip()[:255]
 
 
 def _get_or_create_generation(activity, issuer, subject):

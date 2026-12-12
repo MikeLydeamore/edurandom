@@ -3,13 +3,14 @@
 {% block content %}
 <h1>{{ activity.title }}</h1>
 <p class="muted">Script: {{ activity.script.name }}. Parameters: <code>{{ activity.params_json }}</code>.
-  Students are listed by their Moodle user id and pseudonymous key; names will come from the Moodle roster in a later version.</p>
+  Names appear if your Moodle shares them with edurandom; otherwise students are listed by their Moodle user id and pseudonymous key.</p>
 <p><a class="button" href="{% url 'class_keys' token %}">Download all answer keys (CSV)</a></p>
 <div class="table-wrap">
 <table>
-  <tr><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
+  <tr><th>Name</th><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
   {% for row in rows %}
   <tr>
+    <td>{{ row.generation.student_name|default:"—" }}</td>
     <td>{{ row.generation.subject }}</td>
     <td><code>{{ row.generation.student_key }}</code></td>
     <td>{{ row.generation.seed }}</td>
@@ -18,7 +19,7 @@
     <td>{% for f in row.key_files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
   </tr>
   {% empty %}
-  <tr><td colspan="6">Nobody has opened this activity yet.</td></tr>
+  <tr><td colspan="7">Nobody has opened this activity yet.</td></tr>
   {% endfor %}
 </table>
 </div>
