@@ -15,6 +15,10 @@ if [ -z "$DATABASE_URL" ]; then
     exit 1
 fi
 
+# Fail the deploy now if the R2 bucket settings are wrong, rather than when
+# the first student opens an activity.
+python manage.py check_storage
+
 # Only production builds may migrate the production database. A preview build
 # migrates only when Neon's preview branching has given it its own database
 # branch. Each Neon branch has its own endpoint (the "ep-..." part of the
