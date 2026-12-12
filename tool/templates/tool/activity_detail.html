@@ -1,47 +1,83 @@
 {% extends "tool/educator_base.html" %}
 {% block title %}{{ activity.title }} · edurandom{% endblock %}
 {% block page %}
-<h1>{{ activity.title }}</h1>
-<p class="muted">Script: <a href="{% url 'script_detail' activity.script.pk %}">{{ activity.script.name }}</a>
-  ({{ activity.script.get_language_display }}). Parameters: <code>{{ activity.params_json }}</code>.</p>
-
-<h2>Preview a student's data</h2>
-<p class="muted">Runs the script with a test seed, exactly as it will run for a student. Try a few seeds to check the data varies the way you want.</p>
-<form method="post">
-  {% csrf_token %}
-  {{ preview_form.as_p }}
-  <button type="submit">Run preview</button>
-</form>
-{% if preview %}
-  {% if preview.status == "ready" %}
-  <div class="box">
-    <p>Seed {{ preview.seed }}: finished in {{ preview.duration_seconds|floatformat:2 }} s.
-      For a class of 300 that's roughly {% widthratio preview.duration_seconds 1 300 %} seconds of compute, once.</p>
-    {% for f in preview_files %}
-      <h3>{% if f.is_key %}Answer key: {% endif %}<a href="{% url 'download' f.token %}">{{ f.path }}</a> <span class="muted">{{ f.size|filesizeformat }}</span></h3>
-      {% if f.head %}<pre>{{ f.head }}{% if f.more %}
-&hellip;{% endif %}</pre>{% endif %}
-    {% endfor %}
-    {% if preview.log %}<details><summary>Script output</summary><pre>{{ preview.log }}</pre></details>{% endif %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a> / <span>Activities</span> / <span>{{ activity.title }}</span></nav>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Activity</p>
+    <h1>{{ activity.title }}</h1>
+    <p class="meta">
+      <span>Script <a href="{% url 'script_detail' activity.script.pk %}">{{ activity.script.name }}</a></span>
+      <span class="badge">{{ activity.script.get_language_display }}</span>
+      <span>Parameters <code>{{ activity.params_json }}</code></span>
+    </p>
   </div>
+  {% if rows %}
+  <div class="page-actions">
+    <a class="button secondary" href="{% url 'activity_keys' activity.pk %}">Download all answer keys (CSV)</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="form-layout">
+  <section class="card">
+    <h2>Preview a student's data</h2>
+    <p class="muted">Runs the script with a test seed, exactly as it will run for a student. Try a few seeds to check the data varies the way you want.</p>
+    <form method="post" class="inline-form">
+      {% csrf_token %}
+      <div class="field">
+        <label for="{{ preview_form.seed.id_for_label }}">Test seed</label>
+        {{ preview_form.seed }}
+      </div>
+      <button type="submit">Run preview</button>
+    </form>
+    {{ preview_form.seed.errors }}
+  </section>
+  <aside class="aside">
+    <h2>Add it to Moodle</h2>
+    <ol class="numbered">
+      <li>In your Moodle course, turn on <strong>Edit mode</strong> and add an <strong>edurandom</strong> activity.</li>
+      <li>Click <strong>Select content</strong> and choose <em>{{ activity.title }}</em>.</li>
+      <li>Save. Each student who opens it gets their own files.</li>
+    </ol>
+    <p class="muted">Don't see edurandom in Moodle? Your admin needs to <a href="{% url 'lti:register' %}">register it once</a>.</p>
+  </aside>
+</div>
+
+{% if preview %}
+<section class="preview">
+  {% if preview.status == "ready" %}
+  <div class="preview-head">
+    <h2>Seed {{ preview.seed }}</h2>
+    <span class="badge badge-ready">ready</span>
+    <span class="muted">Finished in {{ preview.duration_seconds|floatformat:2 }} s. For a class of 300 that's roughly {% widthratio preview.duration_seconds 1 300 %} seconds of compute, once.</span>
+  </div>
+  {% for f in preview_files %}
+  <div class="code-panel">
+    <div class="panel-title">
+      <span>{% if f.is_key %}<span class="tag tag-key">answer key</span> {% endif %}<a href="{% url 'download' f.token %}">{{ f.path }}</a></span>
+      <span class="muted">{{ f.size|filesizeformat }}</span>
+    </div>
+    {% if f.head %}<pre><code>{{ f.head }}{% if f.more %}
+&hellip;{% endif %}</code></pre>{% endif %}
+  </div>
+  {% endfor %}
+  {% if preview.log %}<details class="log"><summary>Script output</summary><pre>{{ preview.log }}</pre></details>{% endif %}
   {% else %}
   <div class="box error"><p>The script failed with seed {{ preview.seed }}:</p><pre>{{ preview.log }}</pre></div>
   {% endif %}
+</section>
 {% endif %}
 
-<h2>Use it in Moodle</h2>
-<p>In your Moodle course, add an <strong>edurandom</strong> activity, click <strong>Select content</strong> and choose <em>{{ activity.title }}</em>.</p>
-
-<h2>Students</h2>
+<h2 class="section-head">Students</h2>
 {% if rows %}
-<p><a class="button" href="{% url 'activity_keys' activity.pk %}">Download all answer keys (CSV)</a></p>
 <div class="table-wrap"><table>
   <tr><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
   {% for row in rows %}
   <tr>
     <td>{{ row.generation.subject }}</td>
     <td><code>{{ row.generation.student_key }}</code></td>
-    <td>{{ row.generation.seed }}</td>
+    <td class="mono">{{ row.generation.seed }}</td>
     <td><span class="badge badge-{{ row.generation.status }}">{{ row.generation.status }}</span></td>
     <td>{% for f in row.files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
     <td>{% for f in row.key_files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
@@ -49,6 +85,9 @@
   {% endfor %}
 </table></div>
 {% else %}
-<p class="muted">No students have opened this activity yet.</p>
+<div class="empty">
+  <h3>No students yet</h3>
+  <p>Students appear here once they open the activity in Moodle. Their answer keys will be here too.</p>
+</div>
 {% endif %}
 {% endblock %}

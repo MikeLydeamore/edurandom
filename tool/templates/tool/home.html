@@ -1,15 +1,228 @@
 {% extends "tool/base.html" %}
-{% block content %}
-<p class="eyebrow">For teachers using R with Moodle</p>
-<h1>A different dataset for <span class="highlight">every student</span>.</h1>
-<p>Per-student datasets for your LMS, generated from your own R or Python scripts.</p>
-<p>
-  {% if user.is_authenticated %}
-    <a class="button" href="{% url 'dashboard' %}">Go to your dashboard</a>
-  {% else %}
-    <a class="button" href="{% url 'account_signup' %}">Sign up</a>
-    <a class="button secondary" href="{% url 'account_login' %}">Sign in</a>
-  {% endif %}
-</p>
-<p class="muted">Moodle admins: register edurandom with the URL on <a href="{% url 'lti:register' %}">the registration page</a>.</p>
+{% block title %}edurandom: a different dataset for every student{% endblock %}
+{% block head %}<meta name="description" content="edurandom gives every student in your Moodle course their own dataset, generated from your R or Python script, and gives you an answer key for each one.">{% endblock %}
+{% block main %}
+<main class="landing">
+
+  {# ---------- Hero ---------- #}
+  <section class="hero">
+    <div class="inner hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">For teachers using R or Python with Moodle</p>
+        <h1>A different dataset for <span class="highlight">every student</span>.</h1>
+        <p class="lede">Write one script that generates data. edurandom runs it for each student in your Moodle course, so everyone gets their own numbers, and you get an answer key for every one of them.</p>
+        <div class="cta-row">
+          {% if user.is_authenticated %}
+            <a class="button" href="{% url 'dashboard' %}">Go to your dashboard</a>
+          {% else %}
+            <a class="button" href="{% url 'account_signup' %}">Create an account</a>
+            <a class="button secondary" href="#how-it-works">See how it works</a>
+          {% endif %}
+        </div>
+        <p class="hero-note muted">Works with Moodle through LTI 1.3. No plugin to install.</p>
+      </div>
+
+      <figure class="flow" aria-label="One script, run once per student, gives each student different data and the teacher an answer key">
+        <div class="flow-script">
+          <div class="panel-title"><span>generate.R</span><span class="tag">your script</span></div>
+<pre><code>generate &lt;- function(seed, student, params, outdir) {
+  slope &lt;- runif(1, 0.5, 3)
+  x &lt;- runif(50, 0, 10)
+  y &lt;- 3 + slope * x + rnorm(50, sd = 2)
+  write.csv(data.frame(x, y), "data.csv")
+}</code></pre>
+        </div>
+        <div class="flow-arrow" aria-hidden="true"><span>runs once per student</span></div>
+        <div class="flow-students">
+          <div class="student-card">
+            <div class="panel-title"><span>Student A</span><span class="mono muted">data.csv</span></div>
+            <table class="mini"><tr><th>x</th><th>y</th></tr><tr><td>7.43</td><td>13.29</td></tr><tr><td>5.65</td><td>9.86</td></tr><tr><td>4.15</td><td>8.43</td></tr></table>
+            <div class="key-line">Key: slope <strong>1.28</strong></div>
+          </div>
+          <div class="student-card">
+            <div class="panel-title"><span>Student B</span><span class="mono muted">data.csv</span></div>
+            <table class="mini"><tr><th>x</th><th>y</th></tr><tr><td>9.60</td><td>26.45</td></tr><tr><td>7.04</td><td>24.14</td></tr><tr><td>6.61</td><td>20.12</td></tr></table>
+            <div class="key-line">Key: slope <strong>2.52</strong></div>
+          </div>
+          <div class="student-card">
+            <div class="panel-title"><span>Student C</span><span class="mono muted">data.csv</span></div>
+            <table class="mini"><tr><th>x</th><th>y</th></tr><tr><td>0.85</td><td>5.84</td></tr><tr><td>8.76</td><td>26.84</td></tr><tr><td>2.75</td><td>11.58</td></tr></table>
+            <div class="key-line">Key: slope <strong>2.33</strong></div>
+          </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  {# ---------- The problem ---------- #}
+  <section class="band">
+    <div class="inner">
+      <p class="eyebrow">Why bother</p>
+      <h2 class="section-title">When everyone has the same data, everyone can have the same answer.</h2>
+      <div class="grid-3">
+        <div class="point">
+          <h3>Copying takes seconds</h3>
+          <p>One student posts their numbers in the group chat and the whole class has the answer. With a dataset each, a copied answer is simply wrong.</p>
+        </div>
+        <div class="point">
+          <h3>Contract cheating gets harder</h3>
+          <p>A worked solution sold online only fits one student's data. Everyone else still has to do the analysis themselves.</p>
+        </div>
+        <div class="point">
+          <h3>Marking stays easy</h3>
+          <p>Your script writes the correct answers too. You get a key for every student, or one CSV for the whole class, so different data doesn't mean more work.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ---------- How it works ---------- #}
+  <section id="how-it-works" class="section">
+    <div class="inner">
+      <p class="eyebrow">How it works</p>
+      <h2 class="section-title">From your script to a whole class in four steps.</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-num">01</span>
+          <h3>Write a script</h3>
+          <p>An R or Python file with a <code>generate()</code> function. Use the seed edurandom gives you for anything random, and write files to a folder.</p>
+        </li>
+        <li>
+          <span class="step-num">02</span>
+          <h3>Upload and preview</h3>
+          <p>Upload it here and run it with a few test seeds to check the data varies the way you want before any student sees it.</p>
+        </li>
+        <li>
+          <span class="step-num">03</span>
+          <h3>Add it to Moodle</h3>
+          <p>In your course, add an edurandom activity and pick what it should run. It sits in your course like any other activity.</p>
+        </li>
+        <li>
+          <span class="step-num">04</span>
+          <h3>Students download, you mark</h3>
+          <p>Each student who opens it gets their own files, the same ones every time. You see who has opened it and download the answer keys.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  {# ---------- The script ---------- #}
+  <section class="band">
+    <div class="inner split">
+      <div>
+        <p class="eyebrow">Your script, your rules</p>
+        <h2 class="section-title">If you can write it in R or Python, you can hand it out.</h2>
+        <p>edurandom doesn't have its own question format to learn. It calls your function once per student and gives you four things:</p>
+        <dl class="args">
+          <dt><code>seed</code></dt><dd>A number unique to this student and this activity. The same student always gets the same seed, so their data never changes.</dd>
+          <dt><code>student</code></dt><dd>A pseudonymous key for the student, not their name or email.</dd>
+          <dt><code>params</code></dt><dd>Settings you choose per activity, like the number of rows, so one script can serve several classes.</dd>
+          <dt><code>outdir</code></dt><dd>A folder. Everything you write here goes to the student. Anything in <code>outdir/key/</code> is only shown to you.</dd>
+        </dl>
+        <p class="muted">Regression data, survey responses, experiment results, a messy file to clean, a personalised question sheet: any file your script can write.</p>
+      </div>
+      <div class="code-panel">
+        <div class="panel-title"><span>generate.R</span><span class="tag">complete example</span></div>
+<pre><code>generate &lt;- function(seed, student, params, outdir) {
+  set.seed(seed)
+  n &lt;- if (is.null(params$n)) 50 else params$n
+  slope &lt;- round(runif(1, 0.5, 3), 2)
+  x &lt;- round(runif(n, 0, 10), 2)
+  y &lt;- round(2 + slope * x + rnorm(n, sd = 2), 2)
+
+  # The student's file
+  write.csv(data.frame(x, y),
+            file.path(outdir, "data.csv"), row.names = FALSE)
+
+  # The answer key: only teachers see key/
+  dir.create(file.path(outdir, "key"))
+  write.csv(data.frame(student = student$key, slope = slope),
+            file.path(outdir, "key", "answers.csv"), row.names = FALSE)
+}</code></pre>
+        <p class="code-foot">Prefer Python? Same arguments, same idea. <a href="https://github.com/MikeLydeamore/edurandom/tree/main/examples">See both examples</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  {# ---------- What students see ---------- #}
+  <section class="section">
+    <div class="inner split split-reverse">
+      <div>
+        <p class="eyebrow">Inside your course</p>
+        <h2 class="section-title">Students just click and download.</h2>
+        <p>Students open the activity in Moodle like anything else in your course. They don't make an account or leave Moodle. They see your instructions and a download button for their own files.</p>
+        <p>When you open the same activity as the teacher, you also see the answer key and a link to the whole class.</p>
+      </div>
+      <div class="lms-mock" aria-hidden="true">
+        <div class="lms-bar"><span></span><span></span><span></span><em>Statistics 101 › Week 3 regression data</em></div>
+        <div class="lms-body">
+          <h3>Week 3 regression data</h3>
+          <div class="lms-readme">Your personal dataset is in data.csv. It has 50 rows. Fit a simple linear regression of y on x and report the estimated slope.</div>
+          <div class="lms-file"><span class="button">Download data.csv</span><span class="muted">1.1 KB</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ---------- Questions ---------- #}
+  <section class="band">
+    <div class="inner">
+      <p class="eyebrow">Questions</p>
+      <h2 class="section-title">Things teachers ask first.</h2>
+      <div class="faq">
+        <details>
+          <summary>Will a student get new data if they open it again?</summary>
+          <p>No. The seed comes from the student and the activity, so they get the same files every time. Two different activities give the same student different data.</p>
+        </details>
+        <details>
+          <summary>What do you know about my students?</summary>
+          <p>edurandom keeps the Moodle user id of each student who opens an activity, and gives your script a pseudonymous key instead. Your script never sees names or email addresses.</p>
+        </details>
+        <details>
+          <summary>Which learning platforms does it work with?</summary>
+          <p>Moodle today, through LTI 1.3. Canvas, Blackboard and Brightspace use the same standard and are planned next.</p>
+        </details>
+        <details>
+          <summary>Do I need my Moodle admin?</summary>
+          <p>Once. Your Moodle admin registers edurandom as an external tool a single time for the whole site. After that, any teacher can add it to their course.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  {# ---------- Moodle admins ---------- #}
+  <section id="moodle-admins" class="section">
+    <div class="inner split">
+      <div>
+        <p class="eyebrow">For Moodle admins</p>
+        <h2 class="section-title">Set it up once for your whole site.</h2>
+        <p>edurandom is an LTI 1.3 tool with dynamic registration, so there are no keys to copy by hand. It takes about a minute.</p>
+        <p><a href="{% url 'lti:register' %}">Full setup instructions</a></p>
+      </div>
+      <ol class="admin-steps">
+        <li>Go to <em>Site administration › Plugins › Activity modules › External tool › Manage tools</em>.</li>
+        <li>Paste the registration URL into <em>Tool URL</em> and click <em>Add LTI Advantage</em>:
+          <pre class="url"><code>{{ register_url }}</code></pre></li>
+        <li>Click <em>Activate</em> on the new edurandom card.</li>
+      </ol>
+    </div>
+  </section>
+
+  {# ---------- Closing call to action ---------- #}
+  <section class="closing">
+    <div class="inner">
+      <h2>Give your next assignment a dataset each.</h2>
+      <p>Bring a script you already use, or start from one of the examples.</p>
+      <div class="cta-row">
+        {% if user.is_authenticated %}
+          <a class="button" href="{% url 'dashboard' %}">Go to your dashboard</a>
+        {% else %}
+          <a class="button" href="{% url 'account_signup' %}">Create an account</a>
+          <a class="button secondary" href="{% url 'account_login' %}">Sign in</a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+</main>
 {% endblock %}

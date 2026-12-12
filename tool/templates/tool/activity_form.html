@@ -1,12 +1,34 @@
 {% extends "tool/educator_base.html" %}
 {% block title %}New activity · edurandom{% endblock %}
 {% block page %}
-<h1>New activity</h1>
-<p class="muted">Give it the name students will see, pick a script and set any parameters. Each activity has its own secret,
-  so the same student gets different data in two activities.</p>
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Create activity</button>
-</form>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a> / <span>New activity</span></nav>
+<div class="page-head">
+  <div>
+    <h1>New activity</h1>
+    <p class="lede muted">An activity is one use of a script in a course: the name students see, the script, and its settings.</p>
+  </div>
+</div>
+{% if not form.fields.script.queryset.exists %}
+<div class="empty">
+  <h3>Upload a script first</h3>
+  <p>An activity runs one of your scripts. You don't have any yet.</p>
+  <a class="button" href="{% url 'script_new' %}">Upload a script</a>
+</div>
+{% else %}
+<div class="form-layout">
+  <form method="post" class="card form-card">
+    {% csrf_token %}
+    {% include "tool/_fields.html" with form=form %}
+    <div class="form-actions"><button type="submit">Create activity</button><a class="button secondary" href="{% url 'dashboard' %}">Cancel</a></div>
+  </form>
+  <aside class="aside">
+    <h2>Good to know</h2>
+    <ul class="ticks">
+      <li>Each activity has its own secret, so the same student gets different data in two activities that use the same script.</li>
+      <li>Parameters reach your script as <code>params</code>. Use them to change things like the number of rows without editing the script.</li>
+      <li>After you create it, you can preview the data for a few test seeds.</li>
+    </ul>
+  </aside>
+</div>
+{% endif %}
 {% endblock %}

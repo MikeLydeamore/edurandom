@@ -212,3 +212,11 @@ class EducatorTests(TestCase):
         rows = list(csv.DictReader(io.StringIO(self.client.get(reverse("activity_keys", args=[activity.pk])).content.decode())))
         self.assertEqual([r["moodle_user_id"] for r in rows], ["10", "11"])
         self.assertIn("true_slope", rows[0])
+
+
+class HomePageTests(TestCase):
+    def test_home_explains_and_shows_registration_url(self):
+        resp = self.client.get(reverse("home"))
+        self.assertContains(resp, "How it works")
+        self.assertContains(resp, "/lti/register/")
+        self.assertContains(resp, reverse("account_signup"))

@@ -1,12 +1,36 @@
 {% extends "tool/educator_base.html" %}
 {% block title %}Upload a script · edurandom{% endblock %}
 {% block page %}
-<h1>Upload a script</h1>
-<p class="muted">One file that defines <code>generate(seed, student, params, outdir)</code>. See the example scripts in the
-  <a href="https://github.com/MikeLydeamore/edurandom/tree/main/examples">examples folder</a>.</p>
-<form method="post" enctype="multipart/form-data">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Upload</button>
-</form>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a> / <span>Upload a script</span></nav>
+<div class="page-head">
+  <div>
+    <h1>Upload a script</h1>
+    <p class="lede muted">One R or Python file. You can preview what students get before anyone sees it.</p>
+  </div>
+</div>
+<div class="form-layout">
+  <form method="post" enctype="multipart/form-data" class="card form-card">
+    {% csrf_token %}
+    {% include "tool/_fields.html" with form=form %}
+    <div class="form-actions"><button type="submit">Upload script</button><a class="button secondary" href="{% url 'dashboard' %}">Cancel</a></div>
+  </form>
+  <aside class="aside">
+    <h2>What the script needs</h2>
+    <p>A function called <code>generate</code> with these four arguments:</p>
+<pre><code>generate &lt;- function(seed, student,
+                     params, outdir) {
+  set.seed(seed)
+  # ...make your data frame df...
+  path &lt;- file.path(outdir, "data.csv")
+  write.csv(df, path)
+}</code></pre>
+    <ul class="ticks">
+      <li>Files written to <code>outdir</code> go to the student.</li>
+      <li>Files in <code>outdir/key/</code> are answer keys only you see.</li>
+      <li>An optional <code>README.md</code> is shown as instructions on the student's page.</li>
+      <li>In Python, the arguments are the same; <code>student</code> and <code>params</code> are dicts.</li>
+    </ul>
+    <p class="muted">Start from an <a href="https://github.com/MikeLydeamore/edurandom/tree/main/examples">example script</a>.</p>
+  </aside>
+</div>
 {% endblock %}

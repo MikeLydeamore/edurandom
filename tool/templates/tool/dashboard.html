@@ -1,35 +1,75 @@
 {% extends "tool/educator_base.html" %}
 {% block title %}Dashboard · edurandom{% endblock %}
 {% block page %}
-<h1>Your activities</h1>
-<p class="muted">An activity is one use of a script in a course. Each student who opens it from Moodle gets their own files.</p>
-{% if activities %}
-<div class="table-wrap"><table>
-  <tr><th>Activity</th><th>Script</th><th>Students</th></tr>
-  {% for a in activities %}
-  <tr>
-    <td><a href="{% url 'activity_detail' a.pk %}">{{ a.title }}</a></td>
-    <td>{{ a.script.name }}</td>
-    <td>{{ a.generations.count }}</td>
-  </tr>
-  {% endfor %}
-</table></div>
-{% endif %}
-<p>{% if scripts %}<a class="button" href="{% url 'activity_new' %}">New activity</a>{% endif %}</p>
-
-<h2>Your scripts</h2>
-{% if scripts %}
-<div class="table-wrap"><table>
-  <tr><th>Script</th><th>Language</th><th>Uploaded</th></tr>
-  {% for s in scripts %}
-  <tr><td><a href="{% url 'script_detail' s.pk %}">{{ s.name }}</a></td><td>{{ s.get_language_display }}</td><td>{{ s.created_at|date:"j M Y" }}</td></tr>
-  {% endfor %}
-</table></div>
-{% else %}
-<div class="box">
-  <p>Start by uploading a script: an R or Python file that defines <code>generate(seed, student, params, outdir)</code> and writes the student's files into <code>outdir</code>.
-  Files under <code>outdir/key/</code> are answer keys that only teachers see.</p>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Dashboard</p>
+    <h1>Your activities</h1>
+    <p class="lede muted">An activity is one use of a script in a course. Each student who opens it from Moodle gets their own files.</p>
+  </div>
+  {% if scripts %}
+  <div class="page-actions">
+    <a class="button secondary" href="{% url 'script_new' %}">Upload a script</a>
+    <a class="button" href="{% url 'activity_new' %}">New activity</a>
+  </div>
+  {% endif %}
 </div>
+
+{% if not scripts %}
+<div class="card getting-started">
+  <h2>Get started in three steps</h2>
+  <ol class="steps steps-compact">
+    <li class="is-current">
+      <span class="step-num">01</span>
+      <h3>Upload a script</h3>
+      <p>An R or Python file that defines <code>generate(seed, student, params, outdir)</code> and writes the student's files into <code>outdir</code>. Files in <code>outdir/key/</code> are answer keys only you see.</p>
+      <p><a class="button" href="{% url 'script_new' %}">Upload a script</a></p>
+    </li>
+    <li>
+      <span class="step-num">02</span>
+      <h3>Create an activity</h3>
+      <p>Name it, set any parameters, and preview the data a few students would get.</p>
+    </li>
+    <li>
+      <span class="step-num">03</span>
+      <h3>Add it to Moodle</h3>
+      <p>In your course, add an edurandom activity and choose it with <em>Select content</em>.</p>
+    </li>
+  </ol>
+  <p class="muted">Not sure where to start? Copy one of the <a href="https://github.com/MikeLydeamore/edurandom/tree/main/examples">example scripts</a>.</p>
+</div>
+{% else %}
+  {% if activities %}
+  <div class="table-wrap"><table>
+    <tr><th>Activity</th><th>Script</th><th class="num">Students</th><th>Created</th></tr>
+    {% for a in activities %}
+    <tr>
+      <td><a class="strong" href="{% url 'activity_detail' a.pk %}">{{ a.title }}</a></td>
+      <td>{{ a.script.name }}</td>
+      <td class="num">{{ a.generations.count }}</td>
+      <td class="muted">{{ a.created_at|date:"j M Y" }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <div class="empty">
+    <h3>No activities yet</h3>
+    <p>Create an activity from one of your scripts, preview it, then add it to a Moodle course.</p>
+    <a class="button" href="{% url 'activity_new' %}">New activity</a>
+  </div>
+  {% endif %}
+
+  <h2 class="section-head">Your scripts</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Script</th><th>Language</th><th class="num">Activities</th><th>Uploaded</th></tr>
+    {% for s in scripts %}
+    <tr>
+      <td><a class="strong" href="{% url 'script_detail' s.pk %}">{{ s.name }}</a></td>
+      <td><span class="badge">{{ s.get_language_display }}</span></td>
+      <td class="num">{{ s.activities.count }}</td>
+      <td class="muted">{{ s.created_at|date:"j M Y" }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
 {% endif %}
-<p><a class="button" href="{% url 'script_new' %}">Upload a script</a></p>
 {% endblock %}

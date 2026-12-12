@@ -16,7 +16,16 @@
   <header class="site-header">
     <div class="inner">
       <a class="brand" href="{% url 'home' %}"><img src="{% static 'tool/logo.svg' %}" alt="">edurandom</a>
-      <nav class="site-nav" aria-label="Main">{% block nav %}{% endblock %}</nav>
+      <nav class="site-nav" aria-label="Main">{% block nav %}
+        {% if user.is_authenticated %}
+        <a href="{% url 'dashboard' %}">Dashboard</a>
+        {% else %}
+        <a href="{% url 'home' %}#how-it-works">How it works</a>
+        <a href="{% url 'home' %}#moodle-admins">For Moodle admins</a>
+        <a href="{% url 'account_login' %}">Sign in</a>
+        <a class="button nav-cta" href="{% url 'account_signup' %}">Sign up</a>
+        {% endif %}
+      {% endblock %}</nav>
     </div>
   </header>
   {% endblock %}
@@ -26,7 +35,20 @@
   </main>
   {% endblock %}
   {% block footer %}
-  <footer class="site-footer"><div class="inner">edurandom: per-student datasets for your LMS.</div></footer>
+  <footer class="site-footer">
+    <div class="inner">
+      <div class="footer-brand">
+        <a class="brand brand-small" href="{% url 'home' %}"><img src="{% static 'tool/logo.svg' %}" alt="">edurandom</a>
+        <p>A different dataset for every student, from your own R or Python script.</p>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="{% url 'home' %}#how-it-works">How it works</a>
+        <a href="{% url 'lti:register' %}">Moodle setup</a>
+        <a href="https://github.com/MikeLydeamore/edurandom/tree/main/examples">Example scripts</a>
+        <a href="https://github.com/MikeLydeamore/edurandom">Source on GitHub</a>
+      </nav>
+    </div>
+  </footer>
   {% endblock %}
 </body>
 </html>

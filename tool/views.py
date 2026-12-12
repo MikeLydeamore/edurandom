@@ -13,6 +13,7 @@ from django.conf import settings
 from django.core import signing
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_exempt
 
 from .keys import answer_keys_csv, class_rows, file_link
@@ -27,7 +28,7 @@ def _load(token, salt):
 
 
 def home(request):
-    return render(request, "tool/home.html")
+    return render(request, "tool/home.html", {"register_url": request.build_absolute_uri(reverse("lti:register"))})
 
 
 @xframe_options_exempt

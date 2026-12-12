@@ -1,8 +1,20 @@
 {% extends "tool/base.html" %}
+{% block title %}Register edurandom in Moodle · edurandom{% endblock %}
 {% block content %}
-<h1>Register edurandom in Moodle</h1>
-<p>In Moodle, go to <em>Site administration &rsaquo; Plugins &rsaquo; Activity modules &rsaquo; External tool &rsaquo; Manage tools</em>,
-paste this URL into <em>Tool URL</em> and click <em>Add LTI Advantage</em>:</p>
-<pre>{{ register_url }}</pre>
-<p>Then click <em>Activate</em> on the new edurandom tool card.</p>
+<div class="narrow">
+  <p class="eyebrow">For Moodle admins</p>
+  <h1>Register edurandom in Moodle</h1>
+  <p class="lede muted">You do this once for your whole Moodle site. After that, any teacher can add edurandom activities to their courses.</p>
+  <ol class="numbered big">
+    <li>In Moodle, go to <em>Site administration › Plugins › Activity modules › External tool › Manage tools</em>.</li>
+    <li>Paste this URL into <em>Tool URL</em> and click <em>Add LTI Advantage</em>:
+      <pre class="url"><code>{{ register_url }}</code></pre>
+      A dialog flashes up and closes, and an edurandom card appears marked <em>Pending</em>.</li>
+    <li>Click <em>Activate</em> on the card.</li>
+    <li>Optional but recommended: click the pencil icon on the card, set <em>Tool configuration usage</em> to <em>Show in activity chooser and as a preconfigured tool</em>, and save. Teachers then find edurandom in the activity chooser.</li>
+  </ol>
+  <div class="box">
+    <p><strong>Student data:</strong> edurandom keeps the Moodle user id of each student who opens an activity, and gives the teacher's script only a pseudonymous key. Scripts never see names or email addresses.</p>
+  </div>
+</div>
 {% endblock %}

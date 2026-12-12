@@ -1,14 +1,29 @@
 {% extends "tool/educator_base.html" %}
 {% block title %}{{ script.name }} · edurandom{% endblock %}
 {% block page %}
-<h1>{{ script.name }}</h1>
-<p class="muted">{{ script.get_language_display }} script, uploaded {{ script.created_at|date:"j M Y" }}.</p>
-{% if script.description %}<p>{{ script.description }}</p>{% endif %}
-<p><a class="button" href="{% url 'activity_new' %}?script={{ script.pk }}">Create an activity with this script</a></p>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a> / <span>Scripts</span> / <span>{{ script.name }}</span></nav>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Script</p>
+    <h1>{{ script.name }}</h1>
+    <p class="meta"><span class="badge">{{ script.get_language_display }}</span> <span class="muted">Uploaded {{ script.created_at|date:"j M Y" }}</span></p>
+    {% if script.description %}<p class="lede">{{ script.description }}</p>{% endif %}
+  </div>
+  <div class="page-actions">
+    <a class="button" href="{% url 'activity_new' %}?script={{ script.pk }}">Create an activity</a>
+  </div>
+</div>
+
+<h2 class="section-head">Activities using it</h2>
 {% if activities %}
-<h2>Activities using it</h2>
-<ul>{% for a in activities %}<li><a href="{% url 'activity_detail' a.pk %}">{{ a.title }}</a></li>{% endfor %}</ul>
+<ul class="link-list">{% for a in activities %}<li><a class="strong" href="{% url 'activity_detail' a.pk %}">{{ a.title }}</a> <span class="muted">{{ a.generations.count }} student{{ a.generations.count|pluralize }}</span></li>{% endfor %}</ul>
+{% else %}
+<p class="muted">None yet. Create an activity to preview this script with test seeds.</p>
 {% endif %}
-<h2>Source</h2>
-<pre>{{ source }}</pre>
+
+<h2 class="section-head">Source</h2>
+<div class="code-panel">
+  <div class="panel-title"><span>Source code</span><span class="tag">{{ script.get_language_display }}</span></div>
+  <pre><code>{{ source }}</code></pre>
+</div>
 {% endblock %}
