@@ -4,7 +4,9 @@
 <h1>{{ activity.title }}</h1>
 <p class="muted">Script: {{ activity.script.name }}. Parameters: <code>{{ activity.params_json }}</code>.
   Names appear if your Moodle shares them with edurandom; otherwise students are listed by their Moodle user id and pseudonymous key.</p>
-<p><a class="button" href="{% url 'class_keys' token %}">Download all answer keys (CSV)</a></p>
+<p><a class="button" href="{% url 'class_keys' token %}">Download all answer keys (CSV)</a>
+  <a class="button secondary" href="{% url 'class_bundle' token %}">Download all datasets (zip)</a></p>
+<p class="muted">The zip has a folder per student with their files and answer key, and <code>students.csv</code> saying which folder belongs to whom.</p>
 <div class="table-wrap">
 <table>
   <tr><th>Name</th><th>Moodle user id</th><th>Student key</th><th>Seed</th><th>Status</th><th>Files</th><th>Answer key</th></tr>

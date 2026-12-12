@@ -442,3 +442,63 @@ class LaunchNameTests(TestCase):
         self.assertEqual(_launch_name({"name": " Ada Lovelace "}), "Ada Lovelace")
         self.assertEqual(_launch_name({"given_name": "Ada", "family_name": "Lovelace"}), "Ada Lovelace")
         self.assertEqual(_launch_name({}), "")
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="edurandom-test-media-"))
+class BundleTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.core.files.base import ContentFile
+
+        from .models import PREVIEW_ISSUER, Script
+
+        self.user = get_user_model().objects.create_user("ed", "ed@example.com", "pw-123456!")
+        script = Script.objects.create(name="s", owner=self.user, source="x.R")
+        self.activity = Activity.objects.create(title="Week 3 data", script=script, owner=self.user)
+        for subject, name in (("10", "Ada Lovelace"), ("11", ""), (PREVIEW_ISSUER, "")):
+            gen = Generation.objects.create(
+                activity=self.activity, issuer=PREVIEW_ISSUER if subject == PREVIEW_ISSUER else "i",
+                subject=subject, seed=int(subject) if subject.isdigit() else 1, student_key=f"k{subject[:5]}",
+                student_name=name, status=Generation.READY,
+            )
+            for path, text in (("data.csv", f"x\n{subject}\n"), ("key/answers.csv", f"slope\n{subject}\n")):
+                f = gen.files.model(generation=gen, path=path, size=len(text), is_key=path.startswith("key/"))
+                f.file.save(path, ContentFile(text.encode()), save=True)
+
+    def unzip(self, resp):
+        import zipfile
+
+        body = b"".join(resp.streaming_content) if resp.streaming else resp.content
+        return zipfile.ZipFile(io.BytesIO(body))
+
+    def test_educator_bundle_has_a_folder_per_student_and_an_index(self):
+        self.client.force_login(self.user)
+        resp = self.client.get(reverse("activity_bundle", args=[self.activity.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("week-3-data-datasets.zip", resp["Content-Disposition"])
+        zf = self.unzip(resp)
+        self.assertEqual(
+            sorted(zf.namelist()),
+            ["ada-lovelace-10/data.csv", "ada-lovelace-10/key/answers.csv", "answer-keys.csv",
+             "students.csv", "user-11/data.csv", "user-11/key/answers.csv"],
+        )
+        self.assertEqual(zf.read("user-11/data.csv"), b"x\n11\n")
+        index = list(csv.DictReader(io.StringIO(zf.read("students.csv").decode())))
+        self.assertEqual([(r["folder"], r["name"]) for r in index], [("ada-lovelace-10", "Ada Lovelace"), ("user-11", "")])
+
+    def test_bundle_needs_owner_or_class_token(self):
+        from django.contrib.auth import get_user_model
+
+        self.client.force_login(get_user_model().objects.create_user("o", "o@example.com", "pw-123456!"))
+        self.assertEqual(self.client.get(reverse("activity_bundle", args=[self.activity.pk])).status_code, 404)
+        token = signing.dumps({"a": str(self.activity.pk)}, salt="class")
+        self.assertEqual(len(self.unzip(self.client.get(reverse("class_bundle", args=[token]))).namelist()), 6)
+
+    def test_bundle_goes_through_object_storage(self):
+        self.client.force_login(self.user)
+        with override_settings(USE_S3=True), mock.patch(
+            "django.core.files.storage.FileSystemStorage.url", return_value="https://bucket.example/b.zip?sig=1"
+        ) as url:
+            resp = self.client.get(reverse("activity_bundle", args=[self.activity.pk]))
+        self.assertEqual(resp["Location"], "https://bucket.example/b.zip?sig=1")
+        self.assertTrue(url.call_args.args[0].startswith(f"bundles/{self.activity.pk}/"))

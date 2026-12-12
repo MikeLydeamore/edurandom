@@ -96,7 +96,7 @@ The Moodle has one course, **Statistics 101**, with the teacher and three studen
 4. On the activity page, **Preview a student's data** runs the script with any seed and shows the first lines of each file, including the answer key. Try a couple of seeds.
 5. In Moodle, add another edurandom activity as the teacher and pick it in **Select content**.
 
-Once students have opened it, the activity page lists them with their files and answer keys, and **Download all answer keys (CSV)** gives one table with a row per student, ready to compare with their Moodle quiz or assignment answers. Teachers get the same table from **See the whole class** inside Moodle.
+Once students have opened it, the activity page lists them with their files and answer keys, and **Download all answer keys (CSV)** gives one table with a row per student, ready to compare with their Moodle quiz or assignment answers. **Download all datasets (zip)** gives a folder per student with exactly the files they got plus their answer key, and a `students.csv` saying which folder is whom. Folders are named after the student when Moodle shares names with the tool (on by default with dynamic registration), otherwise after their Moodle user id. Teachers get the same table and zip from **See the whole class** inside Moodle.
 
 If a script fails, students see a message and the teacher sees the error. If your script needs packages beyond base R or the Python standard library, add them to the `Dockerfile` (see the comment there) and run `docker compose up --build`.
 

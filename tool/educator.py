@@ -10,6 +10,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from .bundles import bundle_response
 from .forms import ActivityForm, PackagesForm, PreviewForm, ScriptForm
 from .keys import answer_keys_csv, class_rows, file_link
 from .models import PREVIEW_ISSUER, Activity, Generation, Script
@@ -185,3 +186,9 @@ def _keys_response(activity):
     response["Content-Disposition"] = f'attachment; filename="answer-keys-{activity.pk}.csv"'
     return response
 
+
+
+@login_required
+def activity_bundle(request, pk):
+    activity = get_object_or_404(Activity, pk=pk, owner=request.user)
+    return bundle_response(activity)

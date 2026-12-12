@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_exempt
 
+from .bundles import bundle_response
 from .keys import answer_keys_csv, class_rows, file_link
 from .models import Activity, GeneratedFile, Generation
 
@@ -68,6 +69,12 @@ def class_keys(request, token):
     response = HttpResponse(answer_keys_csv(activity), content_type="text/csv")
     response["Content-Disposition"] = f'attachment; filename="answer-keys-{activity.pk}.csv"'
     return response
+
+
+@xframe_options_exempt
+def class_bundle(request, token):
+    data = _load(token, "class")
+    return bundle_response(get_object_or_404(Activity, pk=data["a"]))
 
 
 @xframe_options_exempt
