@@ -8,3 +8,5 @@ whitenoise>=6.9
 django-storages[s3]>=1.14.4,<2
 django-allauth[socialaccount]>=65.13,<66
 vercel-sandbox>=1.4,<2
+markdown>=3.7,<4
+nh3>=0.2.18,<1

@@ -689,3 +689,12 @@ dl.args dd { margin: 0; color: var(--body); }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* Instructions from README.md on the student page. */
+.readme > :first-child { margin-top: 0; }
+.readme h1, .readme h2, .readme h3, .readme h4 { font-size: 1.1rem; margin: 1.2rem 0 0.4rem; }
+.readme h1 { font-size: 1.25rem; }
+.readme ul, .readme ol { padding-left: 1.4rem; }
+.readme blockquote { margin: 0.8rem 0; padding-left: 0.9rem; border-left: 3px solid var(--line); color: var(--muted); }
+.readme table { margin: 0.8rem 0; }
+.readme pre { overflow-x: auto; }

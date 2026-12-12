@@ -24,6 +24,7 @@ from django.views.decorators.http import require_POST
 from .bundles import bundle_response
 from .keys import answer_keys_csv, class_rows, file_link
 from .models import Activity, GeneratedFile, Generation
+from .rendering import render_markdown
 from .runner import run_generation
 
 # A run that has said "running" for longer than this died with its request
@@ -54,7 +55,7 @@ def generation_page(request, token):
         "generation": generation,
         "activity": generation.activity,
         "files": [file_link(f) for f in generation.student_files() if f.path != "README.md"],
-        "readme": readme.file.open("rb").read().decode("utf-8", "replace") if readme else "",
+        "readme": render_markdown(readme.file.open("rb").read().decode("utf-8", "replace")) if readme else "",
         "is_instructor": is_instructor,
         "token": token,
     }

@@ -140,6 +140,16 @@ class PageTests(TestCase):
             self.client.post(reverse("generation_run", args=[token]))
         run.assert_called_once()
 
+    def test_readme_is_rendered_as_sanitised_markdown(self):
+        from .rendering import render_markdown
+
+        html = render_markdown("# Task\n\nFit **y** on `x`.\n\n<script>alert(1)</script>[x](javascript:alert(1))")
+        self.assertIn("<h1>Task</h1>", html)
+        self.assertIn("<strong>y</strong>", html)
+        self.assertIn("<code>x</code>", html)
+        self.assertNotIn("<script", html)
+        self.assertNotIn("javascript:", html)
+
     def test_tampered_token_is_rejected(self):
         self.assertEqual(self.client.get(reverse("generation", args=["nope"])).status_code, 404)
 
