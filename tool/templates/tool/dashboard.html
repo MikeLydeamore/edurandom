@@ -16,6 +16,21 @@
   {% endif %}
 </div>
 
+{% if verify %}
+<div class="notice notice-verify" role="status">
+  {% if verify.email %}
+  <form method="post" action="{% url 'account_email' %}" class="notice-form">
+    {% csrf_token %}
+    <input type="hidden" name="email" value="{{ verify.email }}">
+    <p>Verify <strong>{{ verify.email }}</strong> so Moodle can show your activities when you add edurandom to a course.</p>
+    <button type="submit" name="action_send" class="small">Send verification link</button>
+  </form>
+  {% else %}
+  <p>Add an email address so Moodle can show your activities when you add edurandom to a course. <a href="{% url 'account_email' %}">Add your email</a></p>
+  {% endif %}
+</div>
+{% endif %}
+
 {% if not scripts and not file_sets %}
 <div class="card getting-started">
   <h2>Get started in three steps</h2>

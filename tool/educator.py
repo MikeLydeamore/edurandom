@@ -3,6 +3,8 @@
 from django.contrib import messages
 from pathlib import Path
 
+from allauth.account.models import EmailAddress
+
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.files import File
@@ -49,8 +51,28 @@ def dashboard(request):
             .select_related("script", "file_set")
             .order_by("-created_at"),
             "starters": STARTERS,
+            "verify": _verify_prompt(request.user),
         },
     )
+
+
+def _verify_prompt(user):
+    """What the dashboard's "verify your email" notice needs, or None.
+
+    Moodle's content picker finds a teacher's activities through a verified
+    email address, so accounts without one are nudged to verify. Shown only
+    when the site can send email (verification isn't "none")."""
+    if settings.ACCOUNT_EMAIL_VERIFICATION == "none":
+        return None
+    addresses = list(EmailAddress.objects.filter(user=user))
+    if not addresses and user.email:
+        # Accounts made outside allauth (e.g. createsuperuser) have no
+        # EmailAddress row yet, and allauth needs one to send the link.
+        addresses = [EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=False)]
+    if any(a.verified for a in addresses):
+        return None
+    unverified = sorted(addresses, key=lambda a: not a.primary)
+    return {"email": unverified[0].email if unverified else ""}
 
 
 @login_required

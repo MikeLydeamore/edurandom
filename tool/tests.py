@@ -809,3 +809,40 @@ class AccountEmailTests(TestCase):
         self.assertEqual(mail.outbox[0].subject, "edurandom: Reset your password")
         self.assertIn("/accounts/password/reset/key/", mail.outbox[0].body)
 
+
+class VerifyEmailNoticeTests(TestCase):
+    def setUp(self):
+        from allauth.account.models import EmailAddress
+        from django.contrib.auth import get_user_model
+
+        self.user = get_user_model().objects.create_user("t", "t@uni.example", "x")
+        self.address = EmailAddress.objects.create(user=self.user, email="t@uni.example", primary=True)
+        self.client.force_login(self.user)
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_unverified_educator_is_offered_a_link(self):
+        resp = self.client.get(reverse("dashboard"))
+        self.assertContains(resp, "Send verification link")
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_sending_the_link_emails_it(self):
+        from django.core import mail
+
+        self.client.post(reverse("account_email"), {"email": "t@uni.example", "action_send": ""})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("/accounts/confirm-email/", mail.outbox[0].body)
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_verified_educator_sees_no_notice(self):
+        self.address.verified = True
+        self.address.save()
+        self.assertNotContains(self.client.get(reverse("dashboard")), "Send verification link")
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_account_without_an_address_row_gets_one(self):
+        self.address.delete()
+        self.assertContains(self.client.get(reverse("dashboard")), "Send verification link")
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="none")
+    def test_no_notice_when_the_site_cant_send_email(self):
+        self.assertNotContains(self.client.get(reverse("dashboard")), "Send verification link")

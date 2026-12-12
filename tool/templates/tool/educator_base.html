@@ -9,9 +9,9 @@
   <a href="{% url 'dashboard' %}"{% if here == "dashboard" or here == "activity_detail" or here == "script_detail" %} aria-current="page"{% endif %}>Dashboard</a>
   <a href="{% url 'script_new' %}"{% if here == "script_new" %} aria-current="page"{% endif %}>Upload a script</a>
   <a href="{% url 'activity_new' %}"{% if here == "activity_new" %} aria-current="page"{% endif %}>New activity</a>
-  {% endwith %}
   <span class="nav-sep" aria-hidden="true"></span>
-  <span class="nav-user" title="Signed in as {{ user.email }}">{{ user.email|default:user.username }}</span>
+  <a class="nav-user" href="{% url 'account_email' %}" title="Signed in as {{ user.email }}. Email settings"{% if here == "account_email" %} aria-current="page"{% endif %}>{{ user.email|default:user.username }}</a>
+  {% endwith %}
   <form method="post" action="{% url 'account_logout' %}" class="nav-form">{% csrf_token %}<button type="submit" class="secondary small">Sign out</button></form>
   {% else %}
   {{ block.super }}

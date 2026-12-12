@@ -180,6 +180,8 @@ button.small, a.button.small { min-height: 2.25rem; padding: 0 0.85rem; font-siz
 }
 .site-nav a:hover { background: var(--tint); color: var(--tint-ink); }
 .site-nav a[aria-current="page"] { background: var(--tint); color: var(--tint-ink); font-weight: 600; }
+.site-nav a.nav-user { color: var(--muted); padding: 0.6rem 0.5rem; }
+.site-nav a.nav-user:hover, .site-nav a.nav-user[aria-current="page"] { color: var(--tint-ink); }
 
 .site-footer {
   border-top: var(--outline);
@@ -441,6 +443,9 @@ a.strong { font-weight: 600; }
   font-weight: 600;
 }
 .notice-error, .notice-warning { border-left-color: var(--warn-line); background: var(--warn-bg); color: var(--warn-ink); }
+.notice p { margin: 0; color: inherit; }
+.notice-verify { font-weight: 400; }
+.notice-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
 
 .card > h2:first-child, .aside > h2:first-child, .empty > h3:first-child { margin-top: 0; }
 
