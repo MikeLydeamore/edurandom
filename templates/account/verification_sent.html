@@ -1,0 +1,7 @@
+{% extends "account/base_entrance.html" %}
+{% block head_title %}Check your email{% endblock head_title %}
+{% block content %}
+  <h1>Check your email</h1>
+  <p class="muted account-lede">We've sent you a link to confirm your email address. It can take a minute to arrive, and it's worth checking your spam folder.</p>
+  <p class="account-switch"><a href="{% url 'account_login' %}">Back to sign in</a></p>
+{% endblock content %}

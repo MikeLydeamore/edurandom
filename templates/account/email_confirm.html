@@ -1,0 +1,25 @@
+{% extends "account/base_entrance.html" %}
+{% load allauth %}
+{% block head_title %}Confirm your email{% endblock head_title %}
+{% block content %}
+  {% if confirmation %}
+    {% if can_confirm %}
+      <h1>Confirm your email</h1>
+      <p class="muted account-lede">Confirm that <strong>{{ confirmation.email_address.email }}</strong> is yours. Moodle uses it to find your activities when you add edurandom to a course.</p>
+      {% url 'account_confirm_email' confirmation.key as action_url %}
+      {% element form method="post" action=action_url %}
+        {% slot actions %}
+          {% csrf_token %}
+          {{ redirect_field }}
+          {% element button type="submit" %}Confirm my email{% endelement %}
+        {% endslot %}
+      {% endelement %}
+    {% else %}
+      <h1>Already confirmed</h1>
+      <p class="muted account-lede">{{ confirmation.email_address.email }} is already confirmed by a different edurandom account.</p>
+    {% endif %}
+  {% else %}
+    <h1>This link has expired</h1>
+    <p class="muted account-lede">The link is out of date or has already been used. Sign in and send yourself a new one from <a href="{% url 'account_email' %}">your email settings</a>.</p>
+  {% endif %}
+{% endblock content %}
