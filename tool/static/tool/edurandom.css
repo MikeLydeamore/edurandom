@@ -152,6 +152,7 @@ main {
 main { padding-top: 2.5rem; padding-bottom: 3.5rem; }
 
 body.embedded main { max-width: 48rem; margin: 0; padding: 1.5rem; }
+body.embedded.wide main { max-width: none; }
 body.embedded h1 { font-size: 1.5rem; }
 
 .brand {
@@ -698,3 +699,6 @@ dl.args dd { margin: 0; color: var(--body); }
 .readme blockquote { margin: 0.8rem 0; padding-left: 0.9rem; border-left: 3px solid var(--line); color: var(--muted); }
 .readme table { margin: 0.8rem 0; }
 .readme pre { overflow-x: auto; }
+
+/* Class page: secondary line under a student name. */
+.cell-note { font-size: 0.85rem; white-space: nowrap; }

@@ -1,4 +1,5 @@
 {% extends "tool/embedded.html" %}
+{% block body_class %}embedded wide{% endblock %}
 {% block title %}{{ activity.title }}: class{% endblock %}
 {% block content %}
 <h1>{{ activity.title }}</h1>
@@ -10,11 +11,10 @@
 <p class="muted">To see what a student's data looks like, <a href="{% url 'activity_detail' activity.pk %}" target="_blank" rel="noopener">preview a sample dataset on edurandom</a> (opens in a new tab; sign in as the activity's owner).</p>
 <div class="table-wrap">
 <table>
-  <tr><th>Name</th><th>Moodle user id</th><th>Student key</th><th>{% if activity.uses_file_set %}Variant{% else %}Seed{% endif %}</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
+  <tr><th>Student</th><th>Key</th><th>{% if activity.uses_file_set %}Variant{% else %}Seed{% endif %}</th><th>Status</th><th>Files</th><th>Answer key</th></tr>
   {% for row in rows %}
   <tr>
-    <td>{{ row.generation.student_name|default:"—" }}</td>
-    <td>{{ row.generation.subject }}</td>
+    <td>{{ row.generation.student_name|default:"Unnamed" }}<br><span class="muted cell-note">Moodle id {{ row.generation.subject }}</span></td>
     <td><code>{{ row.generation.student_key }}</code></td>
     <td>{% if activity.uses_file_set %}{{ row.generation.variant.name }}{% else %}{{ row.generation.seed }}{% endif %}</td>
     <td><span class="badge badge-{{ row.generation.status }}">{{ row.generation.status }}</span></td>
@@ -22,7 +22,7 @@
     <td>{% for f in row.key_files %}<a href="{% url 'download' f.token %}">{{ f.path }}</a><br>{% endfor %}</td>
   </tr>
   {% empty %}
-  <tr><td colspan="7">Nobody has opened this activity yet.</td></tr>
+  <tr><td colspan="6">Nobody has opened this activity yet.</td></tr>
   {% endfor %}
 </table>
 </div>
