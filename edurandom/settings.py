@@ -17,7 +17,11 @@ def env_bool(name, default=False):
     return os.environ.get(name, str(default)).lower() in ("1", "true", "yes", "on")
 
 
-DEBUG = env_bool("DJANGO_DEBUG", True)
+# Vercel sets VERCEL=1 on its build machines and servers. There we default to
+# production mode, so forgetting DJANGO_DEBUG can't leave debug pages public.
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+
+DEBUG = env_bool("DJANGO_DEBUG", not ON_VERCEL)
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
@@ -36,6 +40,14 @@ ALLOWED_HOSTS = [
 CSRF_TRUSTED_ORIGINS = [
     o.strip() for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()
 ]
+# On Vercel, accept the deployment's own addresses (the production domain, the
+# per-branch preview URL and the per-deployment URL) without extra settings.
+# A custom domain still goes in DJANGO_ALLOWED_HOSTS.
+for _var in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL"):
+    _host = os.environ.get(_var, "").strip()
+    if _host and _host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_host)
+        CSRF_TRUSTED_ORIGINS.append(f"https://{_host}")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -157,8 +169,11 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Generated files and uploaded scripts. Locally this is a folder; in production
-# it will be S3-compatible object storage (Cloudflare R2).
-MEDIA_ROOT = Path(os.environ.get("EDURANDOM_MEDIA_ROOT", BASE_DIR / "media"))
+# it will be S3-compatible object storage. Vercel's disk is read-only apart
+# from /tmp, and /tmp is wiped whenever a server instance is recycled, so on
+# Vercel files only survive for minutes to hours until object storage is added.
+_default_media = Path("/tmp/edurandom-media") if ON_VERCEL else BASE_DIR / "media"
+MEDIA_ROOT = Path(os.environ.get("EDURANDOM_MEDIA_ROOT", _default_media))
 MEDIA_URL = "media/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
