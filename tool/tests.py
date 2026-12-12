@@ -2,6 +2,7 @@ import csv
 import io
 import shutil
 import tempfile
+from unittest import mock
 
 from django.core import signing
 from django.core.management import call_command
@@ -102,6 +103,19 @@ class PageTests(TestCase):
 
     def test_tampered_token_is_rejected(self):
         self.assertEqual(self.client.get(reverse("generation", args=["nope"])).status_code, 404)
+
+    def test_download_redirects_to_presigned_link_with_object_storage(self):
+        f = self.gen.files.get(path="data.csv")
+        token = signing.dumps({"f": f.pk}, salt="download")
+        with override_settings(USE_S3=True), mock.patch(
+            "django.core.files.storage.FileSystemStorage.url", return_value="https://bucket.example/x.csv?sig=1"
+        ) as url:
+            resp = self.client.get(reverse("download", args=[token]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp["Location"], "https://bucket.example/x.csv?sig=1")
+        self.assertEqual(
+            url.call_args.kwargs["parameters"], {"ResponseContentDisposition": "attachment; filename*=UTF-8''data.csv"}
+        )
 
     def test_jwks_endpoint(self):
         self.assertEqual(self.client.get(reverse("lti:jwks")).json(), {"keys": []})

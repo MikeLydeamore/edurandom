@@ -143,7 +143,22 @@ Moodle ──(LTI launch: signed token with site + user id)──► edurandom (
 - **Seeds**: `tool/seeds.py`. The seed comes from Moodle's internal user id (the LTI `sub` claim), not the student number, mixed with a secret per activity so students can't work out each other's data.
 - **Running scripts**: `tool/runner.py`, with small harnesses in `runner/r/` and `runner/python/`. Files are generated on first open and kept, so later opens are instant.
 - **Educator pages**: `tool/educator.py` (dashboard, upload, preview, answer keys), with sign-in from [django-allauth](https://docs.allauth.org/).
+- **File storage**: locally, uploaded scripts and generated files go in `media/`. When the `EDURANDOM_S3_*` variables are set (see below) they go to a private S3-compatible bucket instead, and download links send the browser to a presigned link that expires after 5 minutes.
 - **Student pages**: `tool/views.py` and `tool/templates/tool/`. Students aren't logged in to edurandom; their page and downloads use signed links that expire after 8 hours (reopen from Moodle to get fresh ones).
+
+### File storage in production (Cloudflare R2)
+
+The deployed app keeps files in a private Cloudflare R2 bucket through [django-storages](https://django-storages.readthedocs.io/). No custom domain is needed: the bucket is never public, and the app hands out short-lived presigned links. Set these variables (on Vercel: Production and Preview):
+
+| Variable | Value |
+| --- | --- |
+| `EDURANDOM_S3_BUCKET` | the bucket name |
+| `EDURANDOM_S3_ENDPOINT_URL` | the bucket's S3 API URL, `https://<account id>.r2.cloudflarestorage.com` (a trailing `/<bucket>` is fine) |
+| `EDURANDOM_S3_ACCESS_KEY_ID` | the R2 API token's Access Key ID |
+| `EDURANDOM_S3_SECRET_ACCESS_KEY` | the R2 API token's Secret Access Key |
+| `EDURANDOM_S3_REGION` | optional; defaults to `auto`, which is what R2 wants |
+
+Preview deployments write new files under `preview/` in the same bucket, and the app never overwrites an existing object, so a preview can't change anything production made. Any other S3-compatible store (AWS S3, Backblaze B2, Tigris) works by changing these variables.
 
 ### Local networking note
 

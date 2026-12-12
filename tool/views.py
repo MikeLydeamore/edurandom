@@ -7,10 +7,11 @@ receives tokens for their own non-key files.
 """
 
 import posixpath
+from urllib.parse import quote
 
 from django.conf import settings
 from django.core import signing
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.clickjacking import xframe_options_exempt
 
@@ -72,4 +73,13 @@ def class_keys(request, token):
 def download(request, token):
     data = _load(token, "download")
     f = get_object_or_404(GeneratedFile, pk=data["f"])
-    return FileResponse(f.file.open("rb"), as_attachment=True, filename=posixpath.basename(f.path))
+    filename = posixpath.basename(f.path)
+    if settings.USE_S3:
+        # Send the browser straight to the private bucket with a link that
+        # expires in a few minutes. Vercel can't return bodies over 4.5 MB, and
+        # this keeps big files off the app entirely.
+        disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
+        return HttpResponseRedirect(
+            f.file.storage.url(f.file.name, parameters={"ResponseContentDisposition": disposition})
+        )
+    return FileResponse(f.file.open("rb"), as_attachment=True, filename=filename)

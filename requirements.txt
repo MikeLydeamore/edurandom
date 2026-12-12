@@ -5,4 +5,5 @@ dj-database-url>=3.0
 psycopg[binary]>=3.2
 gunicorn>=23
 whitenoise>=6.9
+django-storages[s3]>=1.14.4,<2
 django-allauth[socialaccount]>=65.13,<66

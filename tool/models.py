@@ -9,12 +9,12 @@ PREVIEW_ISSUER = "edurandom:preview"
 
 
 def script_upload_path(instance, filename):
-    return f"scripts/{uuid.uuid4().hex}/{filename}"
+    return f"{settings.UPLOAD_PREFIX}scripts/{uuid.uuid4().hex}/{filename}"
 
 
 def generated_upload_path(instance, filename):
     gen = instance.generation
-    return f"generated/{gen.activity_id}/{gen.seed}/{instance.path}"
+    return f"{settings.UPLOAD_PREFIX}generated/{gen.activity_id}/{gen.seed}/{instance.path}"
 
 
 def new_secret():

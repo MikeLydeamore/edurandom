@@ -168,13 +168,65 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-# Generated files and uploaded scripts. Locally this is a folder; in production
-# it will be S3-compatible object storage. Vercel's disk is read-only apart
-# from /tmp, and /tmp is wiped whenever a server instance is recycled, so on
-# Vercel files only survive for minutes to hours until object storage is added.
+# Generated files and uploaded scripts. With the EDURANDOM_S3_* variables set
+# they go to a private S3-compatible bucket (Cloudflare R2 in production; any
+# other S3-compatible store works by changing the variables). Without them
+# they go to a local folder, which is what local development uses. Vercel's
+# disk is read-only apart from /tmp, and /tmp is wiped whenever a server
+# instance is recycled, so on Vercel files only last if the bucket is set up.
 _default_media = Path("/tmp/edurandom-media") if ON_VERCEL else BASE_DIR / "media"
 MEDIA_ROOT = Path(os.environ.get("EDURANDOM_MEDIA_ROOT", _default_media))
 MEDIA_URL = "media/"
+
+S3_BUCKET = os.environ.get("EDURANDOM_S3_BUCKET", "").strip()
+USE_S3 = bool(S3_BUCKET)
+
+# Preview deployments write new files under preview/ so they can't replace
+# anything production made, and are easy to find and clear out later.
+UPLOAD_PREFIX = "preview/" if os.environ.get("VERCEL_ENV") == "preview" else ""
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+if USE_S3:
+    from urllib.parse import urlsplit
+
+    from botocore.config import Config as _BotoConfig
+
+    def _endpoint(url):
+        # R2's dashboard shows the "S3 API" URL with the bucket name on the end
+        # (https://<account>.r2.cloudflarestorage.com/<bucket>); keep only the host.
+        parts = urlsplit(url.strip())
+        return f"{parts.scheme or 'https'}://{parts.netloc or parts.path.split('/')[0]}"
+
+    for _required in ("EDURANDOM_S3_ENDPOINT_URL", "EDURANDOM_S3_ACCESS_KEY_ID", "EDURANDOM_S3_SECRET_ACCESS_KEY"):
+        if not os.environ.get(_required, "").strip():
+            raise RuntimeError(f"EDURANDOM_S3_BUCKET is set, so {_required} must be set too.")
+
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": S3_BUCKET,
+            "endpoint_url": _endpoint(os.environ["EDURANDOM_S3_ENDPOINT_URL"]),
+            "access_key": os.environ["EDURANDOM_S3_ACCESS_KEY_ID"].strip(),
+            "secret_key": os.environ["EDURANDOM_S3_SECRET_ACCESS_KEY"].strip(),
+            # R2 takes "auto"; AWS and others want their real region.
+            "region_name": os.environ.get("EDURANDOM_S3_REGION", "auto").strip() or "auto",
+            "default_acl": None,  # The bucket stays private.
+            "querystring_auth": True,  # Links are presigned and expire.
+            "querystring_expire": 300,
+            "file_overwrite": False,  # Never replace an existing object.
+            "client_config": _BotoConfig(
+                signature_version="s3v4",
+                # Only send checksums the API asks for; not every
+                # S3-compatible store accepts boto3's newer default ones.
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
+        },
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
