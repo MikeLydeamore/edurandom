@@ -22,12 +22,14 @@ builds and to each request, so there is no API key to store. For local testing
 against real sandboxes, set VERCEL_TOKEN, VERCEL_PROJECT_ID and VERCEL_TEAM_ID.
 """
 
+import contextvars
 import hashlib
 import re
 import io
 import json
 import logging
 import tarfile
+import threading
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -290,7 +292,7 @@ def _safe_extract(data: bytes, outdir: Path):
         tar.extractall(outdir, members=keep, filter="data")
 
 
-def run_job(files: dict, command: list, outdir: Path) -> str:
+def run_job(files: dict, command: list, outdir: Path, background_teardown: bool = True) -> str:
     """Upload files (name -> bytes) to JOB_DIR, run command there with no
     network, copy JOB_DIR/out back into outdir. Four API calls in all:
     create, upload, run (script + packing), download. Returns the script's log.
@@ -357,14 +359,27 @@ def run_job(files: dict, command: list, outdir: Path) -> str:
         logger.warning("Sandbox job failed: %r", exc)
         raise SandboxUnavailable(_api_error_message(exc)) from exc
     finally:
-        try:
-            box.stop()
-        except Exception:
-            pass
-        try:
-            box.destroy()
-        except Exception as exc:
-            logger.warning("Could not destroy sandbox: %r", exc)
+        if background_teardown:
+            _destroy_in_background(box)
+        else:
+            _destroy(box)
+
+
+def _destroy(box):
+    try:
+        box.destroy()  # also stops the VM if it's still running
+    except Exception as exc:
+        logger.warning("Could not destroy sandbox: %r", exc)
+
+
+def _destroy_in_background(box):
+    """Tear the VM down without making the student wait for it (stopping and
+    deleting take ~5 s of API calls). If the function is frozen before this
+    finishes, the VM's own execution_time_limit stops it a minute or two later;
+    even if that happened on every run, memory use would stay inside Hobby's
+    allowance (5,000 runs x 2 GB x 105 s = 292 of 420 GB-hours)."""
+    ctx = contextvars.copy_context()  # carries this request's OIDC token
+    threading.Thread(target=ctx.run, args=(_destroy, box), daemon=True).start()
 
 
 class ScriptFailed(Exception):

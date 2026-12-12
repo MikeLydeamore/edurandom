@@ -309,7 +309,12 @@ class SandboxRunnerTests(TestCase):
             r = ["base", "dplyr"] + (["lme4"] if "lme4" in setup else [])
             return f"snap_{n}", r, ["numpy", "pandas"], "log"
 
-        for target, value in [("tool.sandbox._sdk", mock.Mock(return_value=fake_sdk)), ("tool.sandbox._build", fake_build)]:
+        patches = [
+            ("tool.sandbox._sdk", mock.Mock(return_value=fake_sdk)),
+            ("tool.sandbox._build", fake_build),
+            ("tool.sandbox._destroy_in_background", lambda box: box.destroy()),
+        ]
+        for target, value in patches:
             patcher = mock.patch(target, value)
             patcher.start()
             self.addCleanup(patcher.stop)

@@ -61,7 +61,7 @@ class Command(BaseCommand):
         cmd = runner._command(language, f"{job}/{harness.name}", f"{job}/{script_name}", f"{job}/{name}", f"{job}/out")
         started = time.monotonic()
         with tempfile.TemporaryDirectory() as tmp:
-            sandbox.run_job(files, cmd, Path(tmp))
+            sandbox.run_job(files, cmd, Path(tmp), background_teardown=False)
             got = sorted(p.relative_to(tmp).as_posix() for p in Path(tmp).rglob("*") if p.is_file())
         if got != EXPECTED:
             raise RuntimeError(f"{language} example wrote {got}, expected {EXPECTED}")
