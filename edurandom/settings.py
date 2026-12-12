@@ -75,6 +75,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "allauth.account.middleware.AccountMiddleware",
+    "tool.middleware.VercelRequestContextMiddleware",
     # The student-facing pages are shown inside Moodle in an iframe, so they are
     # marked with @xframe_options_exempt. Everything else (the admin) is not.
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -241,10 +242,19 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # --- Script runner -----------------------------------------------------------
+# "vercel" runs each script in its own Vercel Sandbox microVM (no network, no
+# secrets); see tool/sandbox.py. It's the default when running on Vercel.
 # "local" runs Rscript as a subprocess of the web app. It is only for local
-# development: educator scripts are NOT sandboxed. The production runner will
-# start one locked-down container per job (Fly.io Machines).
-EDURANDOM_RUNNER = os.environ.get("EDURANDOM_RUNNER", "local")
+# development: educator scripts are NOT sandboxed.
+EDURANDOM_RUNNER = os.environ.get("EDURANDOM_RUNNER", "vercel" if os.environ.get("VERCEL") else "local")
+EDURANDOM_SANDBOX_REGION = os.environ.get("EDURANDOM_SANDBOX_REGION", "syd1")
+# Hobby allows 5,000 sandbox runs a month across everyone. This stops one
+# teacher's activities from using them all. 0 turns the cap off.
+# Teachers can list extra packages for their scripts. These limit each install.
+EDURANDOM_MAX_PACKAGES_PER_SCRIPT = int(os.environ.get("EDURANDOM_MAX_PACKAGES_PER_SCRIPT", "15"))
+EDURANDOM_PACKAGE_BUILD_SECONDS = int(os.environ.get("EDURANDOM_PACKAGE_BUILD_SECONDS", "90"))
+EDURANDOM_PACKAGE_INSTALLS_PER_TEACHER_PER_DAY = int(os.environ.get("EDURANDOM_PACKAGE_INSTALLS_PER_TEACHER_PER_DAY", "10"))
+EDURANDOM_RUNS_PER_TEACHER_PER_DAY = int(os.environ.get("EDURANDOM_RUNS_PER_TEACHER_PER_DAY", "300"))
 EDURANDOM_RSCRIPT = os.environ.get("EDURANDOM_RSCRIPT", "Rscript")
 EDURANDOM_PYTHON = os.environ.get("EDURANDOM_PYTHON", "python3")
 EDURANDOM_RUN_TIMEOUT_SECONDS = int(os.environ.get("EDURANDOM_RUN_TIMEOUT_SECONDS", "60"))

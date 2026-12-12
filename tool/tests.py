@@ -198,7 +198,7 @@ class EducatorTests(TestCase):
         activity.owner = self.user
         activity.save()
         resp = self.client.post(reverse("activity_detail", args=[activity.pk]), {"seed": 7})
-        self.assertContains(resp, "Answer key")
+        self.assertContains(resp, "answer key")
         self.assertContains(resp, "&quot;x&quot;,&quot;y&quot;")  # first lines of data.csv shown
 
         # Previews don't count as students; real students appear in the keys CSV.
@@ -220,3 +220,216 @@ class HomePageTests(TestCase):
         self.assertContains(resp, "How it works")
         self.assertContains(resp, "/lti/register/")
         self.assertContains(resp, reverse("account_signup"))
+
+
+class FakeSandbox:
+    """Stands in for a Vercel Sandbox: JOB_DIR maps to a local temp folder and
+    commands run locally with that path swapped in."""
+
+    created = []
+
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+        self.root = tempfile.mkdtemp(prefix="fake-sandbox-")
+        self.stopped = self.destroyed = False
+        self.fs = self
+        FakeSandbox.created.append(self)
+
+    def _local(self, path):
+        from .sandbox import JOB_DIR
+
+        return str(path).replace(JOB_DIR, self.root)
+
+    # fs
+    def mkdir(self, path, recursive=True):
+        import os
+
+        os.makedirs(self._local(path), exist_ok=True)
+
+    def batch(self, cwd):
+        box = self
+
+        class Batch:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def write_bytes(self, name, data, mode=None):
+                with open(f"{box._local(cwd)}/{name}", "wb") as fh:
+                    fh.write(data)
+
+        return Batch()
+
+    def read_bytes(self, path):
+        with open(self._local(path), "rb") as fh:
+            return fh.read()
+
+    # commands
+    def run_command(self, command, args=(), cwd=None, kill_after=None, capture_output=False, **kw):
+        import subprocess
+        import sys
+
+        command = sys.executable if command == "python3" else command
+        argv = [command] + [self._local(a) for a in args]
+        proc = subprocess.run(argv, cwd=self._local(cwd) if cwd else None, capture_output=True, timeout=kill_after)
+        return mock.Mock(returncode=proc.returncode, stdout=proc.stdout, stderr=proc.stderr)
+
+    def snapshot(self, expiration=None):
+        return mock.Mock(id="snap_fake")
+
+    def stop(self):
+        self.stopped = True
+
+    def destroy(self):
+        self.destroyed = True
+
+
+@override_settings(
+    MEDIA_ROOT=tempfile.mkdtemp(prefix="edurandom-test-media-"),
+    EDURANDOM_RUNNER="vercel",
+    EDURANDOM_RUNS_PER_TEACHER_PER_DAY=3,
+)
+class SandboxRunnerTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        call_command("load_example", stdout=io.StringIO())
+        self.activity = Activity.objects.get(script__language="python")
+        self.activity.owner = get_user_model().objects.create_user("t", "t@example.com", "pw")
+        self.activity.save()
+        FakeSandbox.created = []
+        fake_sdk = mock.Mock(create_sandbox=lambda **kw: FakeSandbox(**kw), get_snapshot=mock.Mock())
+        self.builds = []
+
+        def fake_build(source_kwargs, network_policy, setup, **kw):
+            self.builds.append((source_kwargs, network_policy, setup))
+            n = len(self.builds)
+            r = ["base", "dplyr"] + (["lme4"] if "lme4" in setup else [])
+            return f"snap_{n}", r, ["numpy", "pandas"], "log"
+
+        for target, value in [("tool.sandbox._sdk", mock.Mock(return_value=fake_sdk)), ("tool.sandbox._build", fake_build)]:
+            patcher = mock.patch(target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def gen(self, subject):
+        return run_generation(
+            Generation.objects.create(
+                activity=self.activity, issuer="i", subject=subject,
+                seed=derive_seed(self.activity.secret, "i", subject), student_key=subject,
+            )
+        )
+
+    def test_runs_in_locked_down_sandbox_and_cleans_up(self):
+        from vercel.sandbox import NetworkPolicy
+
+        from .models import SandboxRun, SandboxSnapshot
+
+        g = self.gen("1")
+        self.assertEqual(g.status, Generation.READY, g.log)
+        self.assertEqual(sorted(f.path for f in g.files.all()), ["README.md", "data.csv", "key/answers.csv"])
+        # One snapshot build, then one job sandbox.
+        (job,) = FakeSandbox.created
+        self.assertEqual(len(self.builds), 1)
+        self.assertEqual(SandboxSnapshot.objects.get().snapshot_id, "snap_1")
+        self.assertEqual(job.kwargs["network_policy"], NetworkPolicy.deny_all())
+        self.assertEqual(job.kwargs["resources"].vcpus, 1)
+        self.assertNotIn("env", job.kwargs)
+        self.assertTrue(job.destroyed)
+        self.assertTrue(SandboxRun.objects.get().ok)
+        # Same student, same files; the snapshot is reused.
+        again = run_generation(g)
+        self.assertEqual(len(FakeSandbox.created), 2)
+        self.assertEqual(len(self.builds), 1)
+        self.assertEqual(
+            g.files.get(path="data.csv").file.open("rb").read(), again.files.get(path="data.csv").file.open("rb").read()
+        )
+
+    def test_teacher_packages_are_added_to_the_shared_snapshot(self):
+        from vercel.sandbox import NetworkPolicy
+
+        from .models import SandboxSnapshot, Script
+        from .packages import ensure_script_packages
+
+        script = Script.objects.create(owner=self.activity.owner, name="s", language="r", packages="dplyr lme4 notapkg")
+        note = ensure_script_packages(script)
+        self.assertEqual(len(self.builds), 2)  # base, then the extras on top of it
+        source, policy, setup = self.builds[1]
+        self.assertEqual(source["source"].snapshot_id, "snap_1")
+        self.assertEqual(policy, NetworkPolicy.custom(allow={h: () for h in ["packagemanager.posit.co", "cloud.r-project.org", "pypi.org", "files.pythonhosted.org"]}))
+        self.assertIn('"lme4"', setup)
+        self.assertNotIn('"dplyr"', setup)  # already there
+        snap = SandboxSnapshot.objects.get()
+        self.assertEqual(snap.snapshot_id, "snap_2")
+        self.assertEqual(snap.r_extra, ["lme4"])
+        self.assertEqual(script.packages_missing, "notapkg")
+        self.assertIn("notapkg", note)
+        # Nothing new to install: no build.
+        script.packages = "lme4"
+        ensure_script_packages(script)
+        self.assertEqual(len(self.builds), 2)
+        self.assertEqual(script.packages_missing, "")
+
+    def test_daily_cap_per_teacher(self):
+        for i in range(3):
+            self.assertEqual(self.gen(str(i)).status, Generation.READY)
+        capped = self.gen("99")
+        self.assertEqual(capped.status, Generation.FAILED)
+        self.assertIn("today's limit", capped.log)
+
+    def test_script_error_is_reported(self):
+        from django.core.files.base import ContentFile
+
+        self.activity.script.source.save("bad.py", ContentFile(b"def generate(seed, student, params, outdir):\n    raise ValueError('boom')\n"))
+        g = self.gen("1")
+        self.assertEqual(g.status, Generation.FAILED)
+        self.assertIn("boom", g.log)
+
+    def test_tarball_limits(self):
+        from pathlib import Path
+
+        from .sandbox import _safe_extract
+
+        buf = io.BytesIO()
+        import tarfile
+
+        with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+            for i in range(30):
+                info = tarfile.TarInfo(f"f{i}.txt")
+                info.size = 1
+                tar.addfile(info, io.BytesIO(b"x"))
+        with self.assertRaisesRegex(ValueError, "files; the limit"):
+            _safe_extract(buf.getvalue(), Path(tempfile.mkdtemp()))
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="edurandom-test-media-"))
+class StarterTests(TestCase):
+    def test_starter_adds_script_and_activity(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user("s", "s@example.com", "pw")
+        self.client.force_login(user)
+        self.assertContains(self.client.get(reverse("dashboard")), "Use the Python starter")
+        response = self.client.post(reverse("starter", args=["python"]))
+        activity = Activity.objects.get(owner=user)
+        self.assertRedirects(response, reverse("activity_detail", args=[activity.pk]))
+        self.assertEqual(activity.script.owner, user)
+        self.assertEqual(activity.params, {"n": 50})
+        page = self.client.get(reverse("script_detail", args=[activity.script.pk]))
+        self.assertContains(page, "Save and install")
+        self.assertEqual(self.client.post(reverse("starter", args=["julia"])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("starter", args=["r"])).status_code, 405)
+
+
+class PackageDetectionTests(TestCase):
+    def test_detects_r_and_python_packages(self):
+        from .packages import detect, invalid_names
+
+        r = 'library(dplyr)\nrequire("lme4")\nx <- broom::tidy(m)\nlibrary(stats) # library(fake)\n'
+        self.assertEqual(detect("r", r), ["dplyr", "lme4", "broom"])
+        py = "import csv\nimport numpy as np\nfrom sklearn.linear_model import LinearRegression\nfrom pathlib import Path\n"
+        self.assertEqual(detect("python", py), ["numpy", "scikit-learn"])
+        self.assertEqual(invalid_names("r", ["ok.pkg", "bad;rm", "x"]), ["bad;rm"])
+        self.assertEqual(invalid_names("python", ["scikit-learn", "a b", "'q'"]), ["a b", "'q'"])

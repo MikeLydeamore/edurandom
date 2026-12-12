@@ -2,8 +2,10 @@ import json
 from pathlib import Path
 
 from django import forms
+from django.conf import settings
 
 from .models import Activity, Script
+from .packages import detect, invalid_names
 
 MAX_SCRIPT_BYTES = 1024 * 1024
 
@@ -11,7 +13,7 @@ MAX_SCRIPT_BYTES = 1024 * 1024
 class ScriptForm(forms.ModelForm):
     class Meta:
         model = Script
-        fields = ["name", "language", "source", "description"]
+        fields = ["name", "language", "source", "packages", "description"]
         labels = {"source": "Script file"}
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 
@@ -32,7 +34,35 @@ class ScriptForm(forms.ModelForm):
         marker = "def generate" if language == Script.LANGUAGE_PYTHON else "generate"
         if marker not in text:
             self.add_error("source", "The script must define a function called generate(seed, student, params, outdir).")
+            return cleaned
+        names = [p for p in (cleaned.get("packages") or "").replace(",", " ").split() if p]
+        if not names:
+            names = detect(language, text)
+        _check_packages(self, language, names)
+        cleaned["packages"] = " ".join(names)
         return cleaned
+
+
+def _check_packages(form, language, names):
+    bad = invalid_names(language, names)
+    if bad:
+        form.add_error("packages", f"These don't look like package names: {', '.join(bad)}.")
+    elif len(names) > settings.EDURANDOM_MAX_PACKAGES_PER_SCRIPT:
+        form.add_error("packages", f"A script can list at most {settings.EDURANDOM_MAX_PACKAGES_PER_SCRIPT} packages.")
+
+
+class PackagesForm(forms.ModelForm):
+    """Change the packages of an uploaded script."""
+
+    class Meta:
+        model = Script
+        fields = ["packages"]
+        labels = {"packages": "Packages"}
+
+    def clean_packages(self):
+        names = [p for p in (self.cleaned_data.get("packages") or "").replace(",", " ").split() if p]
+        _check_packages(self, self.instance.language, names)
+        return " ".join(names)
 
 
 class ParamsField(forms.CharField):

@@ -44,3 +44,8 @@ fi
 
 python manage.py migrate --noinput
 python manage.py createcachetable
+
+# Prepare the sandbox that runs educators' scripts (R and Python installed in a
+# Vercel Sandbox snapshot). Only rebuilds when tool/sandbox.py's recipe changes,
+# and never fails the deploy. Uses this build's Vercel OIDC token.
+python manage.py prepare_sandbox

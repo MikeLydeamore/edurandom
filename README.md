@@ -4,7 +4,7 @@ Per-student datasets for your LMS. An educator writes an R or Python script that
 
 edurandom is an [LTI 1.3](https://www.imsglobal.org/spec/lti/v1p3) tool, so it plugs into Moodle (and later Canvas, Blackboard and Brightspace) as an "External tool" activity.
 
-> **Status:** works end to end on your own machine. Educators sign up, upload R or Python scripts and preview them; a Moodle launch gives each student their own files. Scripts run without a sandbox, so only run scripts you trust. Sandboxed runners and hosting come next.
+> **Status:** works end to end on your own machine. Educators sign up, upload R or Python scripts and preview them; a Moodle launch gives each student their own files. On the live site, every script runs in its own throwaway Vercel Sandbox VM with no network and no access to the app's secrets. Locally, scripts run without a sandbox, so only run scripts you trust.
 
 ## Writing a script
 
@@ -141,10 +141,20 @@ Moodle ──(LTI launch: signed token with site + user id)──► edurandom (
 
 - **LTI**: [pylti1p3next](https://github.com/pymsglobal/pylti1p3next) handles login, launch validation, Dynamic Registration and Deep Linking. Code in `tool/lti.py`.
 - **Seeds**: `tool/seeds.py`. The seed comes from Moodle's internal user id (the LTI `sub` claim), not the student number, mixed with a secret per activity so students can't work out each other's data.
-- **Running scripts**: `tool/runner.py`, with small harnesses in `runner/r/` and `runner/python/`. Files are generated on first open and kept, so later opens are instant.
+- **Running scripts**: `tool/runner.py`, with small harnesses in `runner/r/` and `runner/python/`. Files are generated on first open and kept, so later opens are instant. On Vercel each run happens in a Vercel Sandbox (see below); locally it's a plain subprocess.
 - **Educator pages**: `tool/educator.py` (dashboard, upload, preview, answer keys), with sign-in from [django-allauth](https://docs.allauth.org/).
 - **File storage**: locally, uploaded scripts and generated files go in `media/`. When the `EDURANDOM_S3_*` variables are set (see below) they go to a private S3-compatible bucket instead, and download links send the browser to a presigned link that expires after 5 minutes.
 - **Student pages**: `tool/views.py` and `tool/templates/tool/`. Students aren't logged in to edurandom; their page and downloads use signed links that expire after 8 hours (reopen from Moodle to get fresh ones).
+
+### The script sandbox in production (Vercel Sandbox)
+
+On Vercel, `EDURANDOM_RUNNER` defaults to `vercel` and each run gets its own [Vercel Sandbox](https://vercel.com/docs/sandbox) microVM (code in `tool/sandbox.py`):
+
+- **Locked down**: no network (deny-all egress), nothing from the app's environment, 1 vCPU and 2 GB, a 60-second limit on the script (`EDURANDOM_RUN_TIMEOUT_SECONDS`), and the VM is destroyed afterwards. Output is limited to 20 files and 50 MB.
+- **Cost**: on the Hobby plan Sandbox can't be billed. Hobby includes 5,000 sandbox creations a month (plus 5 CPU-hours and 420 GB-hours, which this won't reach first); after that, runs fail with a "try again later" message until the month resets. Students who already have their files are unaffected. Each teacher's activities get at most `EDURANDOM_RUNS_PER_TEACHER_PER_DAY` runs (default 300) so one class can't use everyone's month. On Pro, Sandbox is pay-as-you-go: set a spend limit before upgrading.
+- **Packages**: runs start from one shared snapshot with R (plus the recommended packages, dplyr, tidyr, readr and ggplot2) and Python (numpy, pandas, scipy). `vercel-build.sh` builds it with `manage.py prepare_sandbox` when the recipe at the top of `tool/sandbox.py` changes.
+- **Teacher packages**: on upload, edurandom reads `library()`, `require()`, `pkg::` and `import` lines (teachers can edit the list). Anything missing is installed into the shared snapshot, with the network limited to Posit Package Manager (precompiled CRAN binaries) and PyPI (wheels only), up to 15 packages per script, 90 seconds per install and 10 installs per teacher per day. Installed packages are kept when the base is rebuilt.
+- **No keys**: the app authenticates with the Vercel OIDC token Vercel gives each build and request. To use real sandboxes from your own machine, set `EDURANDOM_RUNNER=vercel` plus `VERCEL_TOKEN`, `VERCEL_PROJECT_ID` and `VERCEL_TEAM_ID`.
 
 ### File storage in production (Cloudflare R2)
 

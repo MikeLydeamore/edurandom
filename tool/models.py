@@ -40,10 +40,22 @@ class Script(models.Model):
     language = models.CharField(max_length=10, choices=LANGUAGES, default=LANGUAGE_R)
     source = models.FileField(upload_to=script_upload_path, help_text="An .R or .py file that defines generate().")
     description = models.TextField(blank=True)
+    packages = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="Packages the script needs, separated by spaces or commas. Leave empty to detect them from library() or import lines.",
+    )
+    # Packages that couldn't be installed, and the installer's output.
+    packages_missing = models.CharField(max_length=500, blank=True)
+    packages_log = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
+
+    @property
+    def package_list(self):
+        return [p for p in self.packages.replace(",", " ").split() if p]
 
 
 class Activity(models.Model):
@@ -130,3 +142,38 @@ class GeneratedFile(models.Model):
 
     def __str__(self):
         return self.path
+
+
+class SandboxSnapshot(models.Model):
+    """A prepared sandbox filesystem (R, Python and packages) that jobs start from.
+
+    One row per recipe: when tool/sandbox.py's recipe changes, a new snapshot is
+    built and the old one is deleted.
+    """
+
+    recipe_hash = models.CharField(max_length=64, unique=True)
+    snapshot_id = models.CharField(max_length=128)
+    region = models.CharField(max_length=16)
+    # Everything installed (from the snapshot itself), and the extra packages
+    # teachers asked for on top of the base recipe (kept across rebuilds).
+    r_installed = models.JSONField(default=list, blank=True)
+    py_installed = models.JSONField(default=list, blank=True)
+    r_extra = models.JSONField(default=list, blank=True)
+    py_extra = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.snapshot_id} ({self.region})"
+
+
+class SandboxRun(models.Model):
+    """One sandbox started for one script run. Used for the per-teacher daily cap
+    and to see how much of the month's free allowance is used."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="sandbox_runs"
+    )
+    generation = models.ForeignKey(Generation, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    ok = models.BooleanField(default=False)
+    duration_seconds = models.FloatField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)

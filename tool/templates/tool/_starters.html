@@ -1,0 +1,12 @@
+<div class="starters">
+  {% for lang, s in starters.items %}
+  <form method="post" action="{% url 'starter' lang %}" class="starter">
+    {% csrf_token %}
+    <div>
+      <p class="strong">{{ s.name }}</p>
+      <p class="muted">{{ s.description }}</p>
+    </div>
+    <button type="submit" class="{% if not forloop.first %}secondary{% endif %}">Use the {% if lang == "r" %}R{% else %}Python{% endif %} starter</button>
+  </form>
+  {% endfor %}
+</div>

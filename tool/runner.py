@@ -1,11 +1,12 @@
 """Running an educator's script for one student.
 
-Only a "local" runner exists so far: it calls Rscript (or Python) on the same machine as
-the web app. It enforces a time limit and output limits but is NOT a sandbox,
-so use it for local development with your own scripts only. The production
-runner will start one locked-down container per job (no network, read-only
-filesystem, CPU and memory caps) on Fly.io Machines, behind the same
-run_generation() interface.
+Two runners, chosen by settings.EDURANDOM_RUNNER:
+
+- "vercel" (the default on Vercel): each run gets its own throwaway Vercel
+  Sandbox microVM with no network and no app secrets. See tool/sandbox.py.
+- "local": calls Rscript (or Python) on the same machine as the web app. It
+  enforces a time limit and output limits but is NOT a sandbox, so use it for
+  local development with your own scripts only.
 """
 
 import json
@@ -18,8 +19,10 @@ from pathlib import Path
 from django.conf import settings
 from django.core.files import File
 from django.db import transaction
+from django.utils import timezone
 
-from .models import Generation, GeneratedFile
+from . import sandbox
+from .models import Generation, GeneratedFile, SandboxRun
 from .rliteral import to_r
 
 logger = logging.getLogger(__name__)
@@ -45,23 +48,36 @@ def _collect_outputs(outdir: Path):
     return files
 
 
-def _command(language: str, script_path: Path, payload: dict, outdir: Path, workdir: Path):
+def _input_file(language: str, payload: dict):
+    """The (filename, text) that passes seed, student and params to the harness."""
     if language == "r":
-        input_path = workdir / "input.R"
         try:
-            input_path.write_text(f"edurandom_input <- {to_r(payload)}\n", encoding="utf-8")
+            return "input.R", f"edurandom_input <- {to_r(payload)}\n"
         except (TypeError, ValueError) as exc:
             raise RunError(f"Bad activity parameters: {exc}") from exc
-        return [settings.EDURANDOM_RSCRIPT, "--vanilla", str(R_HARNESS), str(script_path), str(input_path), str(outdir)]
     if language == "python":
-        input_path = workdir / "input.json"
-        input_path.write_text(json.dumps(payload), encoding="utf-8")
-        return [settings.EDURANDOM_PYTHON, "-I", str(PYTHON_HARNESS), str(script_path), str(input_path), str(outdir)]
+        return "input.json", json.dumps(payload)
     raise RunError(f"Language {language!r} is not supported yet.")
 
 
+def _command(language, harness, script, input_path, outdir, rscript="Rscript", python="python3"):
+    if language == "r":
+        return [rscript, "--vanilla", str(harness), str(script), str(input_path), str(outdir)]
+    return [python, "-I", str(harness), str(script), str(input_path), str(outdir)]
+
+
+def _harness(language: str) -> Path:
+    return R_HARNESS if language == "r" else PYTHON_HARNESS
+
+
 def _run_locally(language: str, script_path: Path, payload: dict, outdir: Path, workdir: Path) -> str:
-    cmd = _command(language, script_path, payload, outdir, workdir)
+    name, text = _input_file(language, payload)
+    input_path = workdir / name
+    input_path.write_text(text, encoding="utf-8")
+    cmd = _command(
+        language, _harness(language), script_path, input_path, outdir,
+        rscript=settings.EDURANDOM_RSCRIPT, python=settings.EDURANDOM_PYTHON,
+    )
     try:
         proc = subprocess.run(
             cmd,
@@ -78,6 +94,45 @@ def _run_locally(language: str, script_path: Path, payload: dict, outdir: Path, 
     if proc.returncode != 0:
         raise RunError(log or f"The script exited with code {proc.returncode}.")
     return log
+
+
+def _check_daily_cap(owner_id):
+    limit = settings.EDURANDOM_RUNS_PER_TEACHER_PER_DAY
+    if not limit:
+        return
+    since = timezone.now() - timezone.timedelta(days=1)
+    used = SandboxRun.objects.filter(owner_id=owner_id, created_at__gte=since).count()
+    if used >= limit:
+        raise RunError(
+            f"This teacher's activities have used today's limit of {limit} script runs. "
+            "Students who already have their files can still see them; new files can be made tomorrow."
+        )
+
+
+def _run_in_sandbox(generation: Generation, language: str, script_path: Path, payload: dict, outdir: Path) -> str:
+    owner_id = generation.activity.owner_id
+    _check_daily_cap(owner_id)
+    name, text = _input_file(language, payload)
+    script_name = "script.R" if language == "r" else "script.py"
+    harness = _harness(language)
+    files = {
+        harness.name: harness.read_bytes(),
+        script_name: script_path.read_bytes(),
+        name: text.encode("utf-8"),
+    }
+    job = sandbox.JOB_DIR
+    cmd = _command(language, f"{job}/{harness.name}", f"{job}/{script_name}", f"{job}/{name}", f"{job}/out")
+    run = SandboxRun.objects.create(owner_id=owner_id, generation=generation)
+    started = time.monotonic()
+    try:
+        log = sandbox.run_job(files, cmd, outdir)
+        run.ok = True
+        return log
+    except (sandbox.ScriptFailed, sandbox.SandboxUnavailable) as exc:
+        raise RunError(str(exc)) from exc
+    finally:
+        run.duration_seconds = time.monotonic() - started
+        run.save(update_fields=["ok", "duration_seconds"])
 
 
 def run_generation(generation: Generation) -> Generation:
@@ -102,7 +157,10 @@ def run_generation(generation: Generation) -> Generation:
             script_path.write_bytes(src.read())
 
         try:
-            log = _run_locally(script.language, script_path, payload, outdir, workdir)
+            if settings.EDURANDOM_RUNNER == "vercel":
+                log = _run_in_sandbox(generation, script.language, script_path, payload, outdir)
+            else:
+                log = _run_locally(script.language, script_path, payload, outdir, workdir)
             outputs = _collect_outputs(outdir)
         except RunError as exc:
             logger.warning("Generation %s failed: %s", generation.pk, exc)

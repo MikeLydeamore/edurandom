@@ -12,6 +12,7 @@ urlpatterns = [
     path("dashboard/", educator.dashboard, name="dashboard"),
     path("scripts/new/", educator.script_new, name="script_new"),
     path("scripts/<int:pk>/", educator.script_detail, name="script_detail"),
+    path("scripts/starter/<str:language>/", educator.starter, name="starter"),
     path("activities/new/", educator.activity_new, name="activity_new"),
     path("activities/<uuid:pk>/", educator.activity_detail, name="activity_detail"),
     path("activities/<uuid:pk>/answer-keys.csv", educator.activity_keys, name="activity_keys"),

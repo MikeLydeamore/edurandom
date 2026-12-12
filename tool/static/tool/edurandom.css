@@ -668,3 +668,13 @@ dl.args dd { margin: 0; color: var(--body); }
 @media (max-width: 40rem) {
   .site-nav a[href*="#"] { display: none; }
 }
+
+/* Ready-made starter scripts */
+.starters-head { margin: 1.5rem 0 0.25rem; }
+.starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+.starter { display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; margin: 0; padding: 1rem; border: 1px solid var(--line, currentColor); border-radius: 8px; }
+.starter p { margin: 0 0 0.25rem; }
+.aside .starters { grid-template-columns: 1fr; }
+.packages-card .packages-form { margin: 0.75rem 0; }
+.packages-card .packages-form input { width: 22rem; max-width: 100%; }
+.packages-card details pre { max-height: 20rem; overflow: auto; }

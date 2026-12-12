@@ -21,6 +21,30 @@
 <p class="muted">None yet. Create an activity to preview this script with test seeds.</p>
 {% endif %}
 
+<h2 class="section-head">Packages</h2>
+<div class="card packages-card">
+  {% if script.packages_missing %}
+  <p class="box error">Not installed yet: <strong>{{ script.packages_missing }}</strong>. Check the spelling and save again.</p>
+  {% elif script.packages %}
+  <p class="muted">Installed and ready: {{ script.packages }}.</p>
+  {% else %}
+  <p class="muted">This script doesn't load any extra packages.</p>
+  {% endif %}
+  <form method="post" class="inline-form packages-form">
+    {% csrf_token %}
+    <div class="field">
+      <label for="id_packages">Packages it needs</label>
+      <input type="text" name="packages" id="id_packages" value="{{ packages_form.packages.value|default_if_none:'' }}" placeholder="{% if script.language == 'r' %}lme4 broom{% else %}scikit-learn statsmodels{% endif %}">
+      {{ packages_form.packages.errors }}
+    </div>
+    <button type="submit" class="secondary">Save and install</button>
+  </form>
+  <p class="muted">Scripts run with no internet, so packages are installed ahead of time. Already available: base R with the recommended packages, dplyr, tidyr, readr and ggplot2; Python with numpy, pandas and scipy. {% if script.language == 'r' %}R packages come from CRAN.{% else %}Python packages come from PyPI (prebuilt wheels only).{% endif %} Installing new ones can take up to a minute.</p>
+  {% if script.packages_log %}
+  <details><summary>Install log</summary><pre><code>{{ script.packages_log }}</code></pre></details>
+  {% endif %}
+</div>
+
 <h2 class="section-head">Source</h2>
 <div class="code-panel">
   <div class="panel-title"><span>Source code</span><span class="tag">{{ script.get_language_display }}</span></div>
