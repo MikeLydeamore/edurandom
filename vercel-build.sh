@@ -17,15 +17,25 @@ fi
 
 # Only production builds may migrate the production database. A preview build
 # migrates only when Neon's preview branching has given it its own database
-# branch. We can tell because its PGHOST differs from the production host,
-# which EDURANDOM_PRODUCTION_DB_HOST records (set it for Production and Preview).
-# If that's unset, or the hosts match, previews never migrate.
+# branch. Each Neon branch has its own endpoint (the "ep-..." part of the
+# host), so we compare this build's endpoint with the production one, which
+# EDURANDOM_PRODUCTION_DB_HOST records (set it for Production and Preview).
+# It can be the full host from Neon's Connect dialog, pooled or not, or just
+# the endpoint id. If it's unset, or the endpoints match, previews never migrate.
+
+# "ep-cool-dawn-123456-pooler.ap-southeast-2.aws.neon.tech" -> "ep-cool-dawn-123456"
+endpoint_id() {
+    printf '%s' "$1" | sed -e 's#^[a-z]*://##' -e 's#^.*@##' -e 's#[.:/].*$##' -e 's#-pooler$##'
+}
+
 if [ "$VERCEL_ENV" != "production" ]; then
-    if [ -z "$EDURANDOM_PRODUCTION_DB_HOST" ] || [ -z "$PGHOST" ] || [ "$PGHOST" = "$EDURANDOM_PRODUCTION_DB_HOST" ]; then
+    this_ep=$(endpoint_id "${PGHOST:-$DATABASE_URL}")
+    prod_ep=$(endpoint_id "$EDURANDOM_PRODUCTION_DB_HOST")
+    if [ -z "$prod_ep" ] || [ -z "$this_ep" ] || [ "$this_ep" = "$prod_ep" ]; then
         echo "Skipping migrations: this $VERCEL_ENV build may be using the production database."
         exit 0
     fi
-    echo "Preview build on its own Neon branch ($PGHOST): running migrations there."
+    echo "Preview build on its own Neon branch ($this_ep): running migrations there."
 fi
 
 python manage.py migrate --noinput
