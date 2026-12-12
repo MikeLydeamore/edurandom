@@ -23,6 +23,7 @@ against real sandboxes, set VERCEL_TOKEN, VERCEL_PROJECT_ID and VERCEL_TEAM_ID.
 """
 
 import hashlib
+import re
 import io
 import json
 import logging
@@ -86,7 +87,17 @@ def _base_setup_script(r_extra, py_extra):
     )
 
 
-JOB_DIR = "/vercel/job"
+# The sandbox user's home folder, which already exists, so files can be
+# uploaded without a separate mkdir call. Every API call is a ~1 s round trip.
+JOB_DIR = "/vercel"
+# Runs the script, then packs outdir, in a single command.
+WRAPPER = f"""mkdir -p {JOB_DIR}/out || exit 97
+"$@"; rc=$?
+[ $rc -eq 0 ] || exit $rc
+tar -C {JOB_DIR}/out -czf {JOB_DIR}/out.tgz . || exit 98
+echo "__EDURANDOM_TGZ_SIZE=$(stat -c %s {JOB_DIR}/out.tgz)" >&2
+"""
+SIZE_MARKER = re.compile(r"__EDURANDOM_TGZ_SIZE=(\d+)\s*$")
 LOG_LIMIT = 20_000
 
 
@@ -281,7 +292,8 @@ def _safe_extract(data: bytes, outdir: Path):
 
 def run_job(files: dict, command: list, outdir: Path) -> str:
     """Upload files (name -> bytes) to JOB_DIR, run command there with no
-    network, copy JOB_DIR/out back into outdir. Returns the script's log.
+    network, copy JOB_DIR/out back into outdir. Four API calls in all:
+    create, upload, run (script + packing), download. Returns the script's log.
 
     Raises ScriptFailed for problems with the script and SandboxUnavailable for
     problems with the service."""
@@ -317,29 +329,24 @@ def run_job(files: dict, command: list, outdir: Path) -> str:
         raise SandboxUnavailable(_api_error_message(exc)) from exc
 
     try:
-        box.fs.mkdir(f"{JOB_DIR}/out")
         with box.fs.batch(cwd=JOB_DIR) as batch:
             for name, data in files.items():
                 batch.write_bytes(name, data)
-        result = box.run_command(command[0], command[1:], cwd=JOB_DIR, kill_after=timeout, capture_output=True)
+        result = box.run_command(
+            "bash", ["-c", WRAPPER, "bash", *command], cwd=JOB_DIR, kill_after=timeout + 15, capture_output=True
+        )
         log = ((result.stdout or b"") + (result.stderr or b"")).decode("utf-8", "replace").strip()
+        marker = SIZE_MARKER.search(log)
+        log = SIZE_MARKER.sub("", log).strip()
         if len(log) > LOG_LIMIT:
             log = log[:LOG_LIMIT] + "\n[log truncated]"
+        if result.returncode == 98 or (result.returncode == 0 and not marker):
+            raise ScriptFailed("Could not collect the files the script wrote.")
         if result.returncode != 0:
             if result.returncode in (-9, 137) or result.returncode is None:
                 raise ScriptFailed(f"The script took longer than {timeout} seconds or ran out of memory.\n{log}".strip())
             raise ScriptFailed(log or f"The script exited with code {result.returncode}.")
-
-        packed = box.run_command(
-            "bash",
-            ["-c", f"tar -C {JOB_DIR}/out -czf {JOB_DIR}/out.tgz . && stat -c %s {JOB_DIR}/out.tgz"],
-            capture_output=True,
-            kill_after=30,
-        )
-        if packed.returncode != 0:
-            raise ScriptFailed("Could not collect the files the script wrote.")
-        size = int((packed.stdout or b"0").decode().strip() or 0)
-        if size > settings.EDURANDOM_MAX_OUTPUT_BYTES:
+        if int(marker.group(1)) > settings.EDURANDOM_MAX_OUTPUT_BYTES:
             raise ScriptFailed(f"The script wrote more than {settings.EDURANDOM_MAX_OUTPUT_BYTES} bytes.")
         try:
             _safe_extract(box.fs.read_bytes(f"{JOB_DIR}/out.tgz"), outdir)
